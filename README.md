@@ -10,10 +10,18 @@ Infinite your information. Manage multiple Muse accounts in isolated sessions �
 - **Categories** — filter accounts by category (All / each category / Uncategorized / Manage categories) in CE Hub and Chats. Assign a category from the account edit group field.
 - **Broadcast** — send one prompt to all, or selected, signed-in accounts, with target chips, saved + built-in prompt templates, recent-broadcast history with Reuse, progress and errors.
 - **Compare** — select 2+ signed-in accounts, send one prompt in parallel, and view replies side by side with status, Refresh, copy reply and Save to Notes. Providers that do not populate direct-chat records may stay on "waiting" even after answering in their webview.
-- **Privacy PIN** — optional app-open lock, 4–12 digits, Argon2id-hashed (PIN itself never stored), 5 failed attempts = 60-second lockout. Change/remove requires the current PIN. **If you forget the PIN there is no recovery** — you must delete the app data file `privacy-pin.json` in the app data folder, which also removes the lock; keep a note of your PIN somewhere safe.
+- **Privacy PIN** — optional app-open lock, 4–12 digits, Argon2id-hashed (PIN itself never stored), 5 failed attempts = 60-second lockout. Change/remove requires the current PIN. The PIN is an app-open gate only — it does **not** encrypt stored account/session data on disk. **If you forget the PIN there is no recovery** — you must delete the app data file `privacy-pin.json` in the app data folder, which also removes the lock; keep a note of your PIN somewhere safe.
 - **Providers (beta.3)** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
 - Contacts, Proxies, Global Notebook/Notes, and a Thanks FAQ.
 - Isolated account sessions, English-only UI, codEEnum branding with a transparent, reasonably bigger taskbar/desktop/Android icon and transparent in-app logo.
+
+## Core flows
+
+- **Add account**: CE Hub Quick Actions / AI Platforms grid / + menu → pick a provider (or **Add Custom Provider** for a third-party site) → sign in inside that account's isolated session. Login persists per account until you sign out or remove it; accounts do not share cookies with each other.
+- **Switch / open**: click an account in CE Hub or Chats. **Remove / sign out**: account menu → Sign out, or Remove this account (removing clears that account's local browser profile and cookies and cannot be undone).
+- **Reload / zoom / theme**: reload the account page from its toolbar; font & UI zoom and light/dark theme are in Settings → Appearance (theme applies immediately).
+- **Window**: minimize to the system tray on close (optional, Settings), full-screen from the window controls. Share/network links (e.g. Muse Network) can be opened with a chosen signed-in account from the link opener.
+- **First run**: install, open the app, add your first account — no codEEnum account or server sign-up is needed. Optionally set a Privacy PIN (below).
 
 ## Requirements
 

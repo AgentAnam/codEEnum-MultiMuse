@@ -7,6 +7,11 @@
 - Broadcast: target account chips, Prompt Templates (saved + built-in), Recent Broadcasts history with Reuse.
 - Logo/icon: blue upstream in-app logo replaced with transparent codEEnum logo (bigger in top bar/CE Hub); taskbar/desktop/Android icon bigger (96% fill), transparent corners.
 - Android downloads now save under `Pictures/codEEnum Multi Muse` / `Movies/codEEnum Multi Muse` instead of Diehao folders.
+- Providers: selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Hark, Cue and Dot accounts. The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name (no Chinese in the UI).
+- **Add Custom Provider**: visible third-party custom-provider option in CE Hub Quick Actions, the AI Platforms grid and the + / Add menus.
+- Compare: copy reply and Save to Notes. Brand badges on CE Hub accounts; Contacts/Proxies/Global Notebook quick actions; Thanks FAQ.
+- Privacy PIN fix: PIN commands registered in Tauri permissions (build.rs + capabilities) and the lock gate now fails closed with Retry instead of opening on error.
+- Published as a GitHub prerelease (beta) with Windows exe + Android APK assets and SHA-256 hashes in the release notes.
 
 ## 1.0.0-beta.2 — 2026-12-27
 
@@ -18,7 +23,7 @@
 - Fixed remaining codEEnum branding: tray, NSIS install directory, browser extension strings/icons, community links, WebDAV placeholder.
 - Removed upstream app logo.
 - Windows x64 NSIS exe; Android arm64 debug APK, minSdk 24 (Android 7.0+). SHA-256 checksums are printed in the GitHub Actions workflow log only.
-- No GitHub Release published yet (0 releases); builds are Actions artifacts.
+- At beta.2 time builds were GitHub Actions artifacts only; beta.2/beta.3 are now also published as GitHub prereleases (see Releases).
 
 ## 1.0.0-beta.1 — 2026-12-27
 
