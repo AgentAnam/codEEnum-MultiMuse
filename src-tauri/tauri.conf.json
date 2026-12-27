@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "codEEnum Multi Muse",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-beta.3",
   "identifier": "com.codeenum.multimuse",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -43,6 +43,8 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "longDescription": "codEEnum Multi Muse manages multiple Muse accounts in isolated sessions on Windows and Android."
+    "longDescription": "codEEnum Multi Muse manages multiple Muse accounts in isolated sessions on Windows and Android.",
+    "publisher": "codEEnum",
+    "copyright": "Copyright (c) 2026 codEEnum"
   }
 }

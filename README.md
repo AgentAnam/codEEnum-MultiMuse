@@ -2,7 +2,7 @@
 
 Infinite your information. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
 
-> Status: beta 1.0.0-beta.2 (2026-12-27). English UI. No GitHub Release is published yet (0 releases); builds are GitHub Actions artifacts. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
+> Status: beta 1.0.0-beta.3 (2026-12-27). English UI. GitHub Release v1.0.0-beta.3 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
 
 ## Features
 

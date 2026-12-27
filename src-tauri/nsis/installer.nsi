@@ -409,11 +409,21 @@ Function PageLeaveReinstall
       RMDir "$4"
     ${EndIf}
     ${If} $INSTDIR == "$LOCALAPPDATA\${PRODUCTNAME}"
+    ${OrIf} $INSTDIR == "$LOCALAPPDATA\Diehao"
       StrCpy $INSTDIR "$LOCALAPPDATA\${INSTALLDIRNAME}"
     ${ElseIf} $INSTDIR == "$PROGRAMFILES64\${PRODUCTNAME}"
+    ${OrIf} $INSTDIR == "$PROGRAMFILES64\Diehao"
       StrCpy $INSTDIR "$PROGRAMFILES64\${INSTALLDIRNAME}"
     ${ElseIf} $INSTDIR == "$PROGRAMFILES\${PRODUCTNAME}"
+    ${OrIf} $INSTDIR == "$PROGRAMFILES\Diehao"
       StrCpy $INSTDIR "$PROGRAMFILES\${INSTALLDIRNAME}"
+    ${Else}
+      ; Migrate any custom previous folder named Diehao (beta.1 default)
+      ${GetBaseName} $INSTDIR $R1
+      ${If} $R1 == "Diehao"
+        ${GetParent} $INSTDIR $R0
+        StrCpy $INSTDIR "$R0\${INSTALLDIRNAME}"
+      ${EndIf}
     ${EndIf}
   reinst_done:
 FunctionEnd
@@ -1014,8 +1024,17 @@ SectionEnd
 
 Function RestorePreviousInstallLocation
   ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""
-  StrCmp $4 "" +2 0
+  StrCmp $4 "" restore_done 0
+  ; beta.1 installed into a Diehao folder and saved it in the registry;
+  ; migrate the visible install directory to codEEnum Multi Muse on upgrade.
+  ${GetBaseName} $4 $R1
+  ${If} $R1 == "Diehao"
+    ${GetParent} $4 $R0
+    StrCpy $INSTDIR "$R0\${INSTALLDIRNAME}"
+  ${Else}
     StrCpy $INSTDIR $4
+  ${EndIf}
+  restore_done:
 FunctionEnd
 
 Function Skip
