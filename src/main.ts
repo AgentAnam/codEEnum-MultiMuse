@@ -51,7 +51,7 @@ if (typeof window !== "undefined") {
   });
 }
 import "./styles.css";
-import { mountPrivacyPinButton, privacyPinGate } from "./privacy_pin";
+import { mountPrivacyPinButton, openPrivacyPinManage, privacyPinGate } from "./privacy_pin";
 import {
   attachLiquidLens,
   animateModalMorphClose,
@@ -6875,7 +6875,7 @@ function bindInlineProxySponsorRoots(): void {
 }
 
 function renderAppLogoSvg(className: string): string {
-  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("叠号")}" role="img"><rect x="20" y="20" width="472" height="472" rx="112" fill="#1556E8"/><rect x="127" y="130" width="302" height="210" rx="36" fill="#65DED0"/><rect x="83" y="172" width="302" height="210" rx="36" fill="#F7FAFF"/><circle cx="234" cy="247" r="33" fill="#1556E8"/><path d="M 167 333 C 167 308 190 290 220 290 H 248 C 278 290 301 308 301 333 Q 301 342 292 342 H 176 Q 167 342 167 333 Z" fill="#1556E8"/></svg>`;
+  return `<img class="${className}" src="/codeenum-icon.png" alt="codEEnum" />`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -7244,9 +7244,12 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
     <header class="glass-topbar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
         ${renderAppLogoSvg("glass-topbar-brand-img")}
-        <span class="glass-topbar-title">${tHtml("叠号")}</span>
+        <span class="glass-topbar-title">codEEnum Multi Muse</span>
         <div class="lg-topbar-nav-chips">
           <button class="lg-topbar-chip ${desktopTab === "cehub" ? "active" : ""}" data-desktop-tab="cehub" type="button">CE Hub</button>
+          <button class="lg-topbar-chip ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">Chats</button>
+          <button class="lg-topbar-chip" data-open-settings-tab="broadcast" type="button">Broadcast</button>
+          <button class="lg-topbar-chip" data-open-settings-tab="compare" type="button">Compare</button>
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
           <button class="lg-topbar-chip ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${tHtml("代理池")}</button>
           <button class="lg-topbar-chip ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${tHtml("笔记本")}</button>
@@ -7591,7 +7594,7 @@ function renderCeHub(state: ManagerSnapshot): string {
   return `<div class="ce-hub">
     <header class="ce-hub-head">
       <img src="/codeenum-icon.png" alt="" class="ce-hub-logo" />
-      <div><h1>CE Hub</h1><p>codEEnum Multi Muse dashboard</p></div>
+      <div><h1>CE Hub</h1><p>CE Workspace · codEEnum Multi Muse · isolated accounts</p></div><button class="ce-pin-open" data-ce-action="pin" type="button">Privacy Lock</button>
     </header>
     <section class="ce-hub-cards">
       ${card("Accounts", total, `${authed} signed in`)}
@@ -7599,6 +7602,17 @@ function renderCeHub(state: ManagerSnapshot): string {
       ${card("Categories", stats.groups.length, `${stats.ungroupedCount} uncategorized`)}
       ${card("Group chats", state.groupChats.length, "multi-account")}
     </section>
+    <section class="ce-hub-section"><h2>Quick Actions</h2><div class="ce-hub-actions">
+      <button data-ce-action="add" type="button"><b>+</b><span>Add Account</span></button>
+      <button data-open-settings-tab="broadcast" type="button"><b>◎</b><span>Broadcast</span></button>
+      <button data-open-settings-tab="compare" type="button"><b>◫</b><span>Compare</span></button>
+      <button data-ce-action="command" type="button"><b>⌘K</b><span>Command</span></button>
+      <button data-ce-action="pin" type="button"><b>🔒</b><span>Privacy Lock</span></button>
+      <button data-ce-action="notes" type="button"><b>✎</b><span>Notes</span></button>
+    </div></section>
+    <section class="ce-hub-section"><h2>AI Platforms <span>tap + to add account</span></h2><div class="ce-hub-grid">
+      ${state.providers.filter((prov)=>prov.enabled).map((prov)=>{const n=state.accounts.filter((a)=>a.providerId===prov.id).length;const on=state.accounts.filter((a)=>a.providerId===prov.id&&a.authState==="authenticated").length;return `<div class="ce-hub-account ce-platform"><span class="ce-hub-acc-top"><b>${escapeHtml(localizeProviderShortName(prov))}</b><button class="ce-add-btn" data-desktop-quick-add="${escapeHtml(prov.id)}" type="button" title="Add ${escapeHtml(localizeProviderShortName(prov))} account">+</button></span><small>${n} accounts · ${on} signed in · isolated session</small></div>`;}).join("")}
+    </div></section>
     ${total === 0 ? `<div class="ce-hub-empty">No accounts yet. Add your first account from Chats, then organize it into a category.</div>` : ""}
     ${cats.map((cat) => {
       const list = shown.filter((a) => ceHubCategoryOf(a) === cat);
@@ -13305,6 +13319,9 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               : tHtml("当前没有可发送的已登录协议渠道账号，请先完成对应渠道登录。")
           }
         </div>
+        <div class="ce-target-chips">${broadcastTargets.map((a)=>`<span>${escapeHtml(a.alias||a.uuid)}</span>`).join("")}</div>
+        <div class="appearance-sub" style="margin-top:10px;">Prompt Templates</div>
+        <div class="ce-tpl-chips">${[...(state.promptTemplates??[]).map((tpl)=>({label:`/${tpl.shortcut} · ${tpl.title}`,content:tpl.content})),{label:"Hello",content:"Hello"},{label:"Summarize",content:"Summarize the key points in simple English."},{label:"Compare ideas",content:"Give pros, cons and your recommendation."}].map((tpl)=>`<button class="btn" data-broadcast-template="${escapeHtml(tpl.content)}" type="button">${escapeHtml(tpl.label)}</button>`).join("")}</div>
       </div>
       <div class="appearance-section">
         <div class="appearance-row-head">
@@ -13343,7 +13360,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             : ""
         }
       </div>
-      <div class="modal-hint">${tHtml("发送渠道与提示词自动保存在本地；点击「一键发送」后后台并发执行各账号回复。")}</div>
+      <div class="appearance-section"><div class="appearance-title">Recent Broadcasts</div>${(()=>{try{const h=JSON.parse(localStorage.getItem("codeenum_broadcast_history_v1")||"[]") as {prompt:string;count:number;at:number}[];return h.length?h.map((x)=>`<div class="ce-history"><span>${escapeHtml(x.prompt)} <small>(${x.count} accounts)</small></span><button class="btn" data-broadcast-template="${escapeHtml(x.prompt)}" type="button">Reuse</button></div>`).join(""):`<div class="modal-hint">No broadcasts yet.</div>`;}catch{return "";}})()}</div>
+      <div class="modal-hint">Channel and prompt are saved locally. Broadcast runs in parallel for signed-in target accounts.</div>
     `;
 
     const compareAccounts = availableBroadcastChannels.flatMap((item) =>
@@ -26202,6 +26220,26 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     });
   });
 
+  document.querySelectorAll<HTMLElement>("[data-open-settings-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => { void openSettingsModal(btn.dataset.openSettingsTab as SettingsTab); });
+  });
+  document.querySelectorAll<HTMLElement>("[data-ce-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const a = btn.dataset.ceAction;
+      if (a === "pin") void openPrivacyPinManage();
+      else if (a === "command") { await setModal({ kind: "command-palette", query: "" }); document.querySelector<HTMLInputElement>("#cmd-palette-input")?.focus(); }
+      else if (a === "notes" || a === "contacts" || a === "pools") { changeDesktopTab(a); rerenderPreservingScroll(); }
+      else if (a === "add") { const first = state.providers.find((prov) => prov.enabled && !isUnsupportedProvider(prov)); if (first) await openAddModalForProvider(first.id as ProviderId); }
+    });
+  });
+  document.querySelectorAll<HTMLElement>("[data-broadcast-template]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (modal.kind !== "settings") return;
+      modal.broadcastPrompt = btn.dataset.broadcastTemplate || "";
+      try { localStorage.setItem(BROADCAST_PROMPT_STORAGE_KEY, modal.broadcastPrompt); } catch {}
+      render();
+    });
+  });
   document.querySelectorAll<HTMLButtonElement>("[data-settings-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (modal.kind !== "settings" || modal.saving) return;
@@ -30826,6 +30864,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       }
     } finally {
       currentModal.broadcastSending = false;
+      try { const h=JSON.parse(localStorage.getItem("codeenum_broadcast_history_v1")||"[]"); localStorage.setItem("codeenum_broadcast_history_v1", JSON.stringify([{prompt:content,count:targets.length,at:Date.now()},...h.filter((x:any)=>x.prompt!==content)].slice(0,12))); } catch {}
       if (modal === currentModal) render();
     }
   });

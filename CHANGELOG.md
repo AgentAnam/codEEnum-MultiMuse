@@ -3,6 +3,9 @@
 ## 1.0.0-beta.3 — 2026-12-27
 
 - Installer fix: visible install directory is now `codEEnum Multi Muse` (publisher codEEnum). Upgrading from beta.1/beta.2 migrates a previous `Diehao` install folder to `codEEnum Multi Muse`; uninstall/upgrade registry key (product name) is unchanged.
+- CE Workspace: Quick Actions (Add/Broadcast/Compare/Command Ctrl+K/Privacy Lock/Notes), AI Platforms grid with per-platform add, top-level Chats/Broadcast/Compare tabs.
+- Broadcast: target account chips, Prompt Templates (saved + built-in), Recent Broadcasts history with Reuse.
+- Logo/icon: blue upstream in-app logo replaced with transparent codEEnum logo (bigger in top bar/CE Hub); taskbar/desktop/Android icon bigger (96% fill), transparent corners.
 - Android downloads now save under `Pictures/codEEnum Multi Muse` / `Movies/codEEnum Multi Muse` instead of Diehao folders.
 
 ## 1.0.0-beta.2 — 2026-12-27

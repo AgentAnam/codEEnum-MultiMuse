@@ -45,7 +45,7 @@ export async function privacyPinGate(): Promise<void> {
   });
 }
 
-async function manage(): Promise<void> {
+export async function openPrivacyPinManage(): Promise<void> {
   const enabled = await invoke<boolean>("privacy_pin_status").catch(() => false);
   const el = overlay(`<h2>Privacy PIN</h2><p>${enabled ? "Change or remove your PIN (4-12 digits)" : "Set a PIN to lock the app on open (4-12 digits)"}</p>
     ${enabled ? `<input id="ce-cur" type="password" inputmode="numeric" placeholder="Current PIN" />` : ""}
@@ -80,6 +80,6 @@ export function mountPrivacyPinButton(): void {
   document.getElementById("ce-pin-style") ?? document.head.insertAdjacentHTML("beforeend", `<style id="ce-pin-style">${css}</style>`);
   const b = document.createElement("button");
   b.id = "ce-pin-btn"; b.type = "button"; b.textContent = "Privacy PIN";
-  b.addEventListener("click", () => void manage());
+  b.addEventListener("click", () => void openPrivacyPinManage());
   document.body.appendChild(b);
 }
