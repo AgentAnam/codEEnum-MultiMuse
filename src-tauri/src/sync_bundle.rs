@@ -11,6 +11,7 @@ use base64::engine::general_purpose::{STANDARD as B64, URL_SAFE_NO_PAD};
 use base64::Engine;
 use hmac::{Hmac, Mac};
 use pbkdf2::pbkdf2_hmac;
+use argon2::{Algorithm, Argon2, Params, Version};
 use qrcode::render::svg as qr_svg;
 use qrcode::QrCode;
 use rand::rngs::OsRng;
@@ -31,6 +32,14 @@ pub const SYNC_BUNDLE_MAGIC: &str = "MAAM_SYNC";
 pub const SYNC_BUNDLE_VERSION: u32 = 1;
 pub const SYNC_BUNDLE_GZIP_VERSION: u32 = 2;
 pub const PBKDF2_ITERATIONS: u32 = 120_000;
+// codEEnum lock: Argon2id (OWASP m=19MiB, t=2, p=1) + AES-256-GCM for new bundles.
+fn argon2id_key(pass: &[u8], salt: &[u8]) -> Result<[u8; 32], String> {
+  let params = Params::new(19_456, 2, 1, Some(32)).map_err(|_| "Failed to initialize encryption".to_string())?;
+  let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
+  let mut key = [0u8; 32];
+  argon.hash_password_into(pass, salt, &mut key).map_err(|_| "Failed to initialize encryption".to_string())?;
+  Ok(key)
+}
 pub const MAX_SYNC_BODY_BYTES: usize = 128 * 1024 * 1024;
 const SYNC_BUNDLE_GZIP_THRESHOLD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_SYNC_DECOMPRESSED_BYTES: usize = 256 * 1024 * 1024;
@@ -298,20 +307,19 @@ pub fn encrypt_sync_bundle(payload: &SyncBundlePayload, passphrase: &str) -> Res
   OsRng.fill_bytes(&mut salt);
   OsRng.fill_bytes(&mut nonce_bytes);
 
-  let mut key = [0u8; 32];
-  pbkdf2_hmac::<Sha256>(pass.as_bytes(), &salt, PBKDF2_ITERATIONS, &mut key);
+  let key = argon2id_key(pass.as_bytes(), &salt)?;
 
-  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化加密器失败".to_string())?;
+  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "Failed to initialize encryption".to_string())?;
   let nonce = Nonce::from_slice(&nonce_bytes);
   let ciphertext = cipher
     .encrypt(nonce, plaintext.as_ref())
-    .map_err(|_| "加密同步数据失败".to_string())?;
+    .map_err(|_| "Failed to encrypt sync data".to_string())?;
 
   let env = EncryptedSyncEnvelope {
     magic: SYNC_BUNDLE_MAGIC.to_string(),
     version: bundle_version,
-    kdf: "pbkdf2-sha256".to_string(),
-    iterations: PBKDF2_ITERATIONS,
+    kdf: "argon2id".to_string(),
+    iterations: 2,
     cipher: "aes-256-gcm".to_string(),
     salt_b64: B64.encode(salt),
     nonce_b64: B64.encode(nonce_bytes),
@@ -340,11 +348,11 @@ pub fn decrypt_sync_bundle(bundle_json: &str, passphrase: &str) -> Result<SyncBu
   {
     return Err("不支持的同步备份版本".to_string());
   }
-  if env.cipher != "aes-256-gcm" || env.kdf != "pbkdf2-sha256" {
-    return Err("不支持的加密算法".to_string());
+  if env.cipher != "aes-256-gcm" || (env.kdf != "argon2id" && env.kdf != "pbkdf2-sha256") {
+    return Err("Unsupported encryption algorithm".to_string());
   }
-  if !(10_000..=1_000_000).contains(&env.iterations) {
-    return Err("同步备份加密参数无效".to_string());
+  if env.kdf == "pbkdf2-sha256" && !(10_000..=1_000_000).contains(&env.iterations) {
+    return Err("Invalid sync backup encryption parameters".to_string());
   }
 
   let salt = B64
@@ -360,9 +368,14 @@ pub fn decrypt_sync_bundle(bundle_json: &str, passphrase: &str) -> Result<SyncBu
     return Err("同步备份 nonce 长度无效".to_string());
   }
 
-  let mut key = [0u8; 32];
-  pbkdf2_hmac::<Sha256>(pass.as_bytes(), &salt, env.iterations, &mut key);
-  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化解密器失败".to_string())?;
+  let key = if env.kdf == "argon2id" {
+    argon2id_key(pass.as_bytes(), &salt)?
+  } else {
+    let mut k = [0u8; 32];
+    pbkdf2_hmac::<Sha256>(pass.as_bytes(), &salt, env.iterations, &mut k);
+    k
+  };
+  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "Failed to initialize decryption".to_string())?;
   let nonce = Nonce::from_slice(&nonce_bytes);
   let plaintext = cipher
     .decrypt(nonce, ciphertext.as_ref())

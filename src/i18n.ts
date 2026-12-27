@@ -6,28 +6,23 @@ const LANGUAGE_STORAGE_KEY = "maam_language";
 const translations: Readonly<Record<string, string>> = english;
 
 function loadLanguage(): AppLanguage {
-  try {
-    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === "zh-CN" || saved === "en") return saved;
-  } catch {
-  }
-  return /^zh(?:-|$)/i.test(navigator.language) ? "zh-CN" : "en";
+  return "en";
 }
 
 let language = loadLanguage();
 document.documentElement.lang = language;
-document.title = language === "en" ? "Diehao · AI Account Manager" : "叠号";
+document.title = "codEEnum Multi Muse";
 
 export function getLanguage(): AppLanguage {
   return language;
 }
 
-export function setLanguage(next: AppLanguage): void {
-  language = next;
-  document.documentElement.lang = next;
-  document.title = next === "en" ? "Diehao · AI Account Manager" : "叠号";
+export function setLanguage(_next: AppLanguage): void {
+  language = "en";
+  document.documentElement.lang = "en";
+  document.title = "codEEnum Multi Muse";
   try {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, "en");
   } catch {
   }
 }
@@ -51,12 +46,12 @@ function interpolate(message: string, values: MessageValue[]): string {
 }
 
 export function t(source: string, ...values: MessageValue[]): string {
-  const message = language === "en" && Object.hasOwn(translations, source) ? translations[source] : source;
+  const message = Object.hasOwn(translations, source) ? translations[source] : (CJK_RE.test(source) ? "codEEnum Multi Muse" : source);
   return interpolate(message, values);
 }
 
 export function tHtml(source: string, ...values: MessageValue[]): string {
-  const message = language === "en" && Object.hasOwn(translations, source) ? escapeHtml(translations[source]) : source;
+  const message = Object.hasOwn(translations, source) ? escapeHtml(translations[source]) : (CJK_RE.test(source) ? "codEEnum Multi Muse" : source);
   return interpolate(message, values);
 }
 
@@ -518,7 +513,7 @@ const BACKEND_PATTERN_RULES: ReadonlyArray<readonly [RegExp, (...args: string[])
 ];
 
 export function tBackend(source: string): string {
-  if (language !== "en" || !source || !CJK_RE.test(source)) {
+  if (!source || !CJK_RE.test(source)) {
     return source;
   }
   const trimmed = source.trim();
@@ -534,7 +529,8 @@ export function tBackend(source: string): string {
       return formatter(...match);
     }
   }
-  return source;
+  const stripped = trimmed.replace(/[\u4e00-\u9fff]+/g, "").replace(/\s{2,}/g, " ").trim();
+  return stripped && /[A-Za-z0-9]/.test(stripped) ? stripped : "Operation failed. Please try again.";
 }
 
 export function tError(err: unknown): string {

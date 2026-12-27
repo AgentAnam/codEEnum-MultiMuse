@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "叠号",
-  "version": "0.9.15",
-  "identifier": "com.ldjx.accountmanager",
+  "productName": "codEEnum Multi Muse",
+  "version": "1.0.0-beta.1",
+  "identifier": "com.codeenum.multimuse",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -17,8 +17,10 @@
   },
   "bundle": {
     "active": true,
-    "shortDescription": "AI 助手账号切换器",
-    "targets": ["dmg", "nsis"],
+    "shortDescription": "Multi-account Muse manager by codEEnum",
+    "targets": [
+      "nsis"
+    ],
     "macOS": {
       "minimumSystemVersion": "13.0"
     },
@@ -39,8 +41,8 @@
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "longDescription": "codEEnum Multi Muse manages multiple Muse accounts in isolated sessions on Windows and Android."
   }
 }

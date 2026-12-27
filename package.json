@@ -1,8 +1,8 @@
 {
-  "name": "multi-agent-account-manager",
+  "name": "codeenum-multimuse",
   "private": true,
-  "version": "0.9.15",
-  "homepage": "https://diehao.ldjx7.qzz.io",
+  "version": "1.0.0-beta.1",
+  "homepage": "https://github.com/AgentAnam/codEEnum-MultiMuse",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,5 +24,6 @@
     "@types/react-dom": "^19.3.0",
     "typescript": "^5.7.3",
     "vite": "^6.2.0"
-  }
+  },
+  "description": "codEEnum Multi Muse - multi-account Muse manager for Windows and Android"
 }

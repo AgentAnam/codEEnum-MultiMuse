@@ -1,0 +1,93 @@
+name: Build codEEnum Multi Muse
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Windows x64 exe
+    runs-on: windows-2025
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - uses: dtolnay/rust-toolchain@stable
+        with: {targets: x86_64-pc-windows-msvc}
+      - uses: Swatinem/rust-cache@v2
+        with: {workspaces: './src-tauri -> target'}
+      - run: npm ci
+      - run: node scripts/fetch-sing-box.mjs --targets x86_64-pc-windows-msvc
+      - run: npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.desktop.conf.json --ci
+      - shell: pwsh
+        run: |
+          $exe = Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if (-not $exe) { throw "Missing setup exe" }
+          Copy-Item $exe "$env:RUNNER_TEMP/codEEnum-MultiMuse-windows-x64-setup.exe"
+          Get-FileHash "$env:RUNNER_TEMP/codEEnum-MultiMuse-windows-x64-setup.exe" -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codEEnum-MultiMuse-windows-x64
+          path: ${{ runner.temp }}/codEEnum-MultiMuse-windows-x64-setup.exe
+          if-no-files-found: error
+  android:
+    name: Android arm64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      NDK_VERSION: 28.2.13676358
+      BUILD_TOOLS: 36.0.0
+      SINGBOX_ANDROID_ABIS: arm64-v8a
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: src-tauri/mobile-sing-box/go.sum
+      - name: Install Android SDK and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with: {targets: aarch64-linux-android}
+      - uses: Swatinem/rust-cache@v2
+        with: {workspaces: './src-tauri -> target'}
+      - run: npm ci
+      - run: npm run tauri -- android init --ci --skip-targets-install
+      - name: Pin SDK 36 and launcher name
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          res = pathlib.Path("src-tauri/gen/android/app/src/main/res/values/strings.xml")
+          txt = res.read_text(encoding="utf-8")
+          for key in ("app_name", "main_activity_title"):
+              txt = re.sub(rf'(<string name="{key}">)[^<]*(</string>)', r'\1codEEnum Multi Muse\2', txt)
+          res.write_text(txt, encoding="utf-8")
+          p = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
+          txt = p.read_text(encoding="utf-8")
+          txt = re.sub(r"\bcompileSdk\s*=\s*\d+", "compileSdk = 36", txt)
+          txt = re.sub(r"\btargetSdk\s*=\s*\d+", "targetSdk = 36", txt)
+          p.write_text(txt, encoding="utf-8")
+          m = pathlib.Path("src-tauri/gen/android/app/src/main/AndroidManifest.xml")
+          txt = m.read_text(encoding="utf-8")
+          if "android:largeHeap" not in txt:
+              txt = re.sub(r"(<application\b)", r'\1 android:largeHeap="true"', txt, count=1)
+          m.write_text(txt, encoding="utf-8")
+          PY
+      - run: npm run tauri -- android build --debug --apk --target aarch64 --ci
+      - run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/debug/*.apk' | head -n 1)
+          : "${apk:?Missing debug APK}"
+          cp "$apk" "$RUNNER_TEMP/codEEnum-MultiMuse-android-arm64-debug.apk"
+          sha256sum "$RUNNER_TEMP/codEEnum-MultiMuse-android-arm64-debug.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codEEnum-MultiMuse-android-arm64
+          path: ${{ runner.temp }}/codEEnum-MultiMuse-android-arm64-debug.apk
+          if-no-files-found: error
