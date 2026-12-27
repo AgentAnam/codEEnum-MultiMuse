@@ -7608,7 +7608,9 @@ function renderCeHub(state: ManagerSnapshot): string {
       <button data-open-settings-tab="compare" type="button"><b>◫</b><span>Compare</span></button>
       <button data-ce-action="command" type="button"><b>⌘K</b><span>Command</span></button>
       <button data-ce-action="pin" type="button"><b>🔒</b><span>Privacy Lock</span></button>
-      <button data-ce-action="notes" type="button"><b>✎</b><span>Notes</span></button>
+      <button data-ce-action="notes" type="button"><b>✎</b><span>Global Notebook</span></button>
+      <button data-ce-action="contacts" type="button"><b>☰</b><span>Contacts</span></button>
+      <button data-ce-action="pools" type="button"><b>⇄</b><span>Proxies</span></button>
     </div></section>
     <section class="ce-hub-section"><h2>AI Platforms <span>tap + to add account</span></h2><div class="ce-hub-grid">
       ${state.providers.filter((prov)=>prov.enabled).map((prov)=>{const n=state.accounts.filter((a)=>a.providerId===prov.id).length;const on=state.accounts.filter((a)=>a.providerId===prov.id&&a.authState==="authenticated").length;return `<div class="ce-hub-account ce-platform"><span class="ce-hub-acc-top"><b>${escapeHtml(localizeProviderShortName(prov))}</b><button class="ce-add-btn" data-desktop-quick-add="${escapeHtml(prov.id)}" type="button" title="Add ${escapeHtml(localizeProviderShortName(prov))} account">+</button></span><small>${n} accounts · ${on} signed in · isolated session</small></div>`;}).join("")}
@@ -7623,7 +7625,7 @@ function renderCeHub(state: ManagerSnapshot): string {
           const active = state.activeAccount?.providerId === acc.providerId && state.activeAccount?.uuid === acc.uuid;
           return `<button class="ce-hub-account ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" type="button" title="Open ${escapeHtml(acc.alias)}">
             <span class="ce-hub-acc-top"><b>${escapeHtml(acc.alias)}</b><i class="${acc.authState === "authenticated" ? "on" : "off"}"></i></span>
-            <span>${escapeHtml(prov ? localizeProviderShortName(prov) : acc.providerId)}</span>
+            <span class="ce-brand-badge">${prov ? renderProviderLogo(prov, "ce-brand-logo") : ""}${escapeHtml(prov ? localizeProviderShortName(prov) : acc.providerId)}</span>
             <small>${escapeHtml(acc.quotaText || (acc.authState === "authenticated" ? "Signed in" : "Signed out"))}</small>
           </button>`;
         }).join("")}</div>
@@ -11509,6 +11511,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <div class="modal-title">♥ ${escapeHtml(t(info?.title || "特别感谢"))}</div>
           <div class="modal-desc">${escapeHtml(t(info?.subtitle || "感谢每一位赞赏与支持「叠号」的朋友"))}</div>
           ${bodyHtml}
+          <div class="ce-faq"><h3>FAQ</h3><details><summary>Is codEEnum Multi Muse free?</summary><p>Yes. Beta builds are free from codEEnum GitHub releases.</p></details><details><summary>Are accounts isolated?</summary><p>Yes, each account uses its own isolated session.</p></details><details><summary>Forgot Privacy PIN?</summary><p>There is no PIN recovery. Keep it safe.</p></details><details><summary>Where do updates come from?</summary><p>Only AgentAnam/codEEnum-MultiMuse releases.</p></details></div>
           <div class="community-tip-box">${escapeHtml(t(info?.footerTip || "排名不分先后，名单持续更新中；头像与昵称从远端配置实时同步。"))}</div>
           ${info?.updatedAt ? `<div class="modal-hint">${tHtml("更新时间：{0}", escapeHtml(info.updatedAt))}</div>` : ""}
           <div class="modal-footer">
