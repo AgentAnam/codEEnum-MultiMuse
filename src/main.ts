@@ -2366,7 +2366,7 @@ const PROVIDER_LOGOS: Record<string, ProviderLogoSpec> = {
   gemini: { src: "/logos/gemini.svg", fullBleed: true },
 };
 
-const UNSUPPORTED_BUILTIN_PROVIDER_IDS = new Set(["grok", "instinct", "gemini"]);
+const UNSUPPORTED_BUILTIN_PROVIDER_IDS = new Set(["instinct", "gemini"]);
 
 function isUnsupportedProvider(provider?: ProviderInfo | null): boolean {
   if (!provider) return false;
@@ -13400,7 +13400,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         return `<div class="compare-col" style="flex:1 1 220px;min-width:220px;border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;">
           <div style="font-weight:600;">${escapeHtml(item.label)}</div>
           <div class="modal-hint">${escapeHtml(statusText)}</div>
-          <div style="white-space:pre-wrap;word-break:break-word;margin-top:6px;">${latest ? escapeHtml(latest.content) : ""}</div>
+          <div style="white-space:pre-wrap;word-break:break-word;margin-top:6px;">${latest ? escapeHtml(latest.content) : ""}</div>${latest ? `<div class="modal-hint">${latest.content.trim().split(/\s+/).filter(Boolean).length} words</div><button class="btn" data-copy-text="${escapeHtml(latest.content)}" type="button">Copy reply</button>` : ""}
         </div>`;
       })
       .join("");
@@ -13420,6 +13420,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             ${compareSending ? "Sending..." : `Compare (${compareSelectedSet.size} accounts)`}
           </button>
           <button id="modal-compare-refresh-btn" class="btn" type="button">Refresh replies</button>
+          <button id="modal-compare-save-note-btn" class="btn" type="button">Save to Notes</button>
         </div>
         ${compareSelectedSet.size > 0 && compareSelectedSet.size < 2 ? `<div class="modal-hint">Select at least two accounts to compare.</div>` : ""}
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;">${compareColumns}</div>
@@ -30895,6 +30896,16 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     if (btn) btn.disabled = Boolean(modal.compareSending) || modal.compareSelected.length < 2 || !modal.comparePrompt.trim();
   });
   document.querySelector<HTMLButtonElement>("#modal-compare-refresh-btn")?.addEventListener("click", () => render());
+  document.querySelectorAll<HTMLElement>("[data-copy-text]").forEach((btn) => btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(btn.dataset.copyText || ""); btn.textContent = "Copied"; } catch {} }));
+  document.querySelector<HTMLButtonElement>("#modal-compare-save-note-btn")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    const cols = Array.from(document.querySelectorAll(".compare-col")).map((c) => (c as HTMLElement).innerText.trim()).filter(Boolean);
+    if (!cols.length) { btn.textContent = "No replies yet"; return; }
+    try {
+      snapshot = await invoke<ManagerSnapshot>("upsert_note", { id: null, title: `Compare ${new Date().toLocaleString()}`, content: cols.join("\n\n---\n\n"), tags: ["compare"], pinned: false, sourceLabel: "Compare" });
+      btn.textContent = "Saved to Notes";
+    } catch (err) { btn.textContent = String(err); }
+  });
   document.querySelector<HTMLButtonElement>("#modal-compare-send-btn")?.addEventListener("click", async () => {
     const currentModal = modal;
     if (currentModal.kind !== "settings" || currentModal.compareSending || !snapshot) return;

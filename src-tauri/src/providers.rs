@@ -84,7 +84,7 @@ impl ProviderId {
     matches!(
       self.as_str(),
       "muse" | "hark" | "cue" | "xiaodou" | "dot" | "gemini" | "instinct" | "grok" | "claude"
-      | "deepseek" | "perplexity"
+      | "deepseek" | "perplexity" | "chatgpt" | "manus"
     )
   }
 
@@ -234,11 +234,23 @@ pub fn builtin_provider_specs() -> Vec<ProviderSpec> {
         "perplexity.ai", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com",
       ],
     ),
+    builtin_web_provider(
+      "chatgpt",
+      "ChatGPT",
+      "https://chatgpt.com/",
+      &["chatgpt.com", "openai.com", "auth.openai.com", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com"],
+    ),
+    builtin_web_provider(
+      "manus",
+      "Manus",
+      "https://manus.im/",
+      &["manus.im", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com"],
+    ),
     builtin_web_provider("instinct", "Instinct", "https://app.instinct.com/", &["instinct.com"]),
     builtin_web_provider(
       "grok",
       "Grok Bot",
-      "https://x.com/i/chat",
+      "https://grok.com/",
       &[
         "x.com", "twitter.com", "grok.com", "x.ai", "cursor.com", "accounts.google.com",
         "appleid.apple.com", "idmsa.apple.com", "github.com",
