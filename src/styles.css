@@ -16162,6 +16162,9 @@ body.wx-split-dragging {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
 }
 
+.account-google-row { display:flex; flex-direction:column; gap:6px; margin:10px 0; }
+.account-google-row .btn { width:100%; }
+
 .account-form-grid {
   display: flex;
   flex-direction: column;

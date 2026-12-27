@@ -19,5 +19,5 @@
 
 ## Updates, announcements, telemetry (this build)
 
-- Updates are checked only against codEEnum GitHub releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases (beta releases are published there; v1.0.0-beta.3 is the current beta).
+- Updates are checked only against codEEnum GitHub releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases (beta releases are published there; v1.0.0-beta.4 is the current beta).
 - No upstream announcement, sponsor, community, telemetry, or hot-update service is configured in this build: the compile-time server URL is empty in the GitHub Actions build, so those code paths have no server to contact. Telemetry also defaults to off.

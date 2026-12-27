@@ -3,6 +3,21 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { escapeHtml, getLanguage, setLanguage, t, tBackend, tHtml } from "./i18n";
 
+
+// Beta.4: untouched built-in templates from older installs may still hold
+// Chinese title/content; show/send the English version. Custom templates unchanged.
+function englishPromptTemplate<T extends { id: string; title: string; content: string }>(tpl: T): T {
+  const en: Record<string, { title: string; content: string }> = {
+    "builtin-sum": { title: "Summarize key points", content: "Summarize the key conclusions, important data and action items above in clear bullet points:\n" },
+    "builtin-tr": { title: "Professional translation", content: "Translate the following naturally and accurately into English, keeping technical terms correct:\n" },
+    "builtin-code": { title: "Code review and optimization", content: "Review the following code or error, point out bugs and performance risks, and give a ready-to-run fix:\n" },
+    "builtin-polish": { title: "Polish and shorten", content: "Polish the following text without changing its meaning. Make it concise, professional and clear:\n" },
+  };
+  const mapped = en[tpl.id];
+  if (!mapped || !/[\u4e00-\u9fff]/.test(tpl.title + tpl.content)) return tpl;
+  return { ...tpl, title: /[\u4e00-\u9fff]/.test(tpl.title) ? mapped.title : tpl.title, content: /[\u4e00-\u9fff]/.test(tpl.content) ? mapped.content : tpl.content };
+}
+
 function localizeProviderName(prov: Pick<ProviderInfo, "name"> | null | undefined): string {
   const raw = prov?.name ?? "";
   return raw ? t(raw) : "";
@@ -13327,7 +13342,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         </div>
         <div class="ce-target-chips">${broadcastTargets.map((a)=>`<span>${escapeHtml(a.alias||a.uuid)}</span>`).join("")}</div>
         <div class="appearance-sub" style="margin-top:10px;">Prompt Templates</div>
-        <div class="ce-tpl-chips">${[...(state.promptTemplates??[]).map((tpl)=>({label:`/${tpl.shortcut} · ${tpl.title}`,content:tpl.content})),{label:"Hello",content:"Hello"},{label:"Summarize",content:"Summarize the key points in simple English."},{label:"Compare ideas",content:"Give pros, cons and your recommendation."}].map((tpl)=>`<button class="btn" data-broadcast-template="${escapeHtml(tpl.content)}" type="button">${escapeHtml(tpl.label)}</button>`).join("")}</div>
+        <div class="ce-tpl-chips">${[...(state.promptTemplates??[]).map((raw)=>{const tpl=englishPromptTemplate(raw);return {label:`/${tpl.shortcut} · ${tpl.title}`,content:tpl.content};}),{label:"Hello",content:"Hello"},{label:"Summarize",content:"Summarize the key points in simple English."},{label:"Compare ideas",content:"Give pros, cons and your recommendation."}].map((tpl)=>`<button class="btn" data-broadcast-template="${escapeHtml(tpl.content)}" type="button">${escapeHtml(tpl.label)}</button>`).join("")}</div>
       </div>
       <div class="appearance-section">
         <div class="appearance-row-head">
@@ -15574,7 +15589,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
   if (modal.kind === "prompt-templates") {
     const tModal = modal;
     const saving = Boolean(tModal.saving);
-    const templates: PromptTemplate[] = state.promptTemplates ?? [];
+    const templates: PromptTemplate[] = (state.promptTemplates ?? []).map(englishPromptTemplate);
     return `
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card group-knowledge-modal-card">
@@ -16252,6 +16267,11 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               <button class="account-auth-tab ${aModal.authTab === "register" ? "active" : ""}" data-account-auth-tab="register" type="button" ${anyBusy ? "disabled" : ""}>${tHtml("注册新账号")}</button>
               <button class="account-auth-tab ${isReset ? "active" : ""}" data-account-auth-tab="reset" type="button" ${anyBusy ? "disabled" : ""}>${tHtml("找回密码")}</button>
             </div>
+            ${isReset ? "" : `
+            <div class="account-google-row">
+              <button class="btn" type="button" disabled title="Google sign-in needs server OAuth configuration">Continue with Google</button>
+              <div class="modal-hint">Google sign-in is not configured yet. It needs a Google OAuth client ID and server callback setup (see .env.example: GOOGLE_OAUTH_CLIENT_ID). Use username/password for now — no fake sign-in.</div>
+            </div>`}
             <div class="account-form-grid">
               ${
                 isReset
@@ -25513,7 +25533,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     menuEl: HTMLElement | null,
     onDraftChange: (nextVal: string) => void
   ): { isOpen: () => boolean; handleKeyDown: (ev: KeyboardEvent) => boolean } => {
-    const templates = state.promptTemplates ?? [];
+    const templates = (state.promptTemplates ?? []).map(englishPromptTemplate);
     let activeStart = -1;
     let activeIdx = 0;
     let filtered: PromptTemplate[] = [];

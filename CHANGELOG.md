@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.4 — 2026-12-27
+
+- English sweep: Broadcast prompt templates (/sum, /tr, /code, /polish) and their prompt text are now English, including untouched built-in templates saved by earlier versions (custom templates unchanged). Extension, permission descriptions and sync-server config comments are English; README/docs have no Chinese. Internal storage keys/protocol names and LICENSE/NOTICE attribution are unchanged.
+- Account dialog: "Continue with Google" option added, honestly disabled until a Google OAuth client ID and sync-server callback are configured (see `.env.example`). No fake Google sign-in; username/password works now.
+- Published as a GitHub prerelease (beta) with Windows exe + Android APK assets and SHA-256 hashes in the release notes.
+
 ## 1.0.0-beta.3 — 2026-12-27
 
 - Installer fix: visible install directory is now `codEEnum Multi Muse` (publisher codEEnum). Upgrading from beta.1/beta.2 migrates a previous `Diehao` install folder to `codEEnum Multi Muse`; uninstall/upgrade registry key (product name) is unchanged.
