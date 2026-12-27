@@ -1,6 +1,6 @@
 const I18N = {
   zh: {
-    brand: "叠号伴侣",
+    brand: "codEEnum Multi Muse Companion",
     connected: "已连接",
     connecting: "连接中",
     authenticating: "鉴权中",
@@ -75,7 +75,7 @@ const I18N = {
     updateRetryBtn: "重试",
   },
   en: {
-    brand: "Diehao Companion",
+    brand: "codEEnum Multi Muse Companion",
     connected: "Connected",
     connecting: "Connecting",
     authenticating: "Auth...",
@@ -83,16 +83,16 @@ const I18N = {
     auth_failed: "Bad Token",
     port: "Local Port",
     token: "Pair Token",
-    tokenPlaceholder: "Paste token from Diehao settings",
+    tokenPlaceholder: "Paste token from codEEnum Multi Muse settings",
     saveReconnect: "Save & Reconnect",
-    cfgHint: "Enable Chrome Companion in Diehao Desktop Settings and copy the pair token.",
-    noAccounts: "No signed-in accounts available in Diehao",
-    connectFirst: "Configure and connect to Diehao Desktop first...",
+    cfgHint: "Enable Chrome Companion in codEEnum Multi Muse Desktop Settings and copy the pair token.",
+    noAccounts: "No signed-in accounts available in codEEnum Multi Muse",
+    connectFirst: "Configure and connect to codEEnum Multi Muse Desktop first...",
     modeChat: "Page Chat",
     modeAgent: "Auto Agent",
     includePage: "Page Text",
     includeShot: "Screenshot",
-    emptyTitle: "Control Chrome with Any Account in Diehao",
+    emptyTitle: "Control Chrome with Any Account in codEEnum Multi Muse",
     emptyDesc: "Supports Muse, Hark, Cue, ChatGPT Dot, Xiaodou and Custom API/CLI with isolated sessions and proxies.",
     inputPlaceholderChat: "Ask about this page (Enter to send, Shift+Enter for newline)",
     inputPlaceholderAgent: "Describe the browser task to automate (Enter to start)",
@@ -153,7 +153,7 @@ const I18N = {
 
 const RELOAD_SNAPSHOT_KEY = "diehao_reload_snapshot";
 
-let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+let lang = "en";
 let mode = "chat";
 let state = {
   connectionStatus: "disconnected",
@@ -170,16 +170,16 @@ let messages = []; // { id, role: 'user'|'assistant'|'error', label, text, steps
 const $ = (sel) => document.querySelector(sel);
 
 function tr(key) {
-  return I18N[lang][key] || I18N.zh[key] || key;
+  return I18N.en[key] || key;
 }
 
 function applyLanguage() {
-  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.documentElement.lang = "en";
   document.title = tr("brand");
   const ver = chrome.runtime.getManifest?.()?.version || "";
   const verEl = $("#version-badge");
   if (verEl) verEl.textContent = ver ? `v${ver}` : "";
-  $("#lang-btn").textContent = lang === "zh" ? "EN" : "中";
+  $("#lang-btn").textContent = "EN";
   $("#refresh-btn").title = tr("refreshAccountsTitle");
   $("#settings-toggle-btn").title = tr("settingsTitle");
   $("#wrap-include-shot").title = tr("includeShotTitle");
@@ -793,7 +793,7 @@ $("#settings-toggle-btn").addEventListener("click", () => {
 });
 
 $("#lang-btn").addEventListener("click", () => {
-  lang = lang === "zh" ? "en" : "zh";
+  lang = "en";
   void chrome.storage.local.set({ diehao_panel_lang: lang });
   applyLanguage();
 });
@@ -919,7 +919,7 @@ async function bootstrap() {
     "diehao_panel_mode",
     RELOAD_SNAPSHOT_KEY,
   ]);
-  if (saved?.diehao_panel_lang === "zh" || saved?.diehao_panel_lang === "en") {
+  if (saved?.diehao_panel_lang === "en") {
     lang = saved.diehao_panel_lang;
   }
   if (typeof saved?.diehao_selected_account === "string") {
