@@ -572,7 +572,7 @@ async function refreshProxyHealth(providerId: ProviderId): Promise<void> {
 
 const ICON_PROXY_STATUS = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M2.3 8h11.4"/><path d="M8 2a8.6 8.6 0 0 1 2.4 6A8.6 8.6 0 0 1 8 14a8.6 8.6 0 0 1-2.4-6A8.6 8.6 0 0 1 8 2z"/></svg>`;
 
-type SettingsTab = "general" | "appearance" | "automation" | "broadcast" | "notifications" | "computer" | "mcp" | "gateway" | "integrations" | "network";
+type SettingsTab = "general" | "appearance" | "automation" | "broadcast" | "compare" | "notifications" | "computer" | "mcp" | "gateway" | "integrations" | "network";
 
 const BROADCAST_PROMPT_STORAGE_KEY = "diehao_broadcast_prompt";
 const BROADCAST_CHANNEL_STORAGE_KEY = "diehao_broadcast_channel";
@@ -814,6 +814,11 @@ type ModalMode =
       broadcastPrompt: string;
       broadcastSending?: boolean;
       broadcastProgress?: { total: number; done: number; succeeded: number; failed: number; errors: string[] } | null;
+      comparePrompt: string;
+      compareSelected: string[];
+      compareSending?: boolean;
+      compareStartedAtMs?: number;
+      compareResults?: Record<string, { status: string; error?: string }>;
       cuEnabledDraft: boolean;
       cuApprovalModeDraft: ComputerUseApprovalMode;
       cuMaxStepsDraft: number;
@@ -3676,7 +3681,7 @@ function setChatPlatformFilter(next: string): void {
 }
 
 const mobileCollapsedGroups = new Set<string>(loadStringSetStorage(MOBILE_COLLAPSED_GROUPS_KEY));
-type DesktopTab = "chats" | "contacts" | "pools" | "notes" | (string & {});
+type DesktopTab = "cehub" | "chats" | "contacts" | "pools" | "notes" | (string & {});
 let desktopTab: DesktopTab = "chats";
 let desktopSearchQuery = "";
 let desktopQuickMenuOpen = false;
@@ -7241,6 +7246,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
         ${renderAppLogoSvg("glass-topbar-brand-img")}
         <span class="glass-topbar-title">${tHtml("叠号")}</span>
         <div class="lg-topbar-nav-chips">
+          <button class="lg-topbar-chip ${desktopTab === "cehub" ? "active" : ""}" data-desktop-tab="cehub" type="button">CE Hub</button>
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
           <button class="lg-topbar-chip ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${tHtml("代理池")}</button>
           <button class="lg-topbar-chip ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${tHtml("笔记本")}</button>
@@ -7547,6 +7553,69 @@ function collectAccountGroupStats(accounts: AccountRecord[]): {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, count]) => ({ name, count }));
   return { groups, ungroupedCount };
+}
+
+
+// codEEnum CE Hub + Categories (beta.2): dashboard over existing accounts;
+// categories reuse account groupName, so no data migration is needed.
+function ceHubCategoryOf(acc: AccountRecord): string {
+  return normalizeAccountGroupName(acc.groupName) || "Uncategorized";
+}
+function renderCeHubCategories(state: ManagerSnapshot, query: string): string {
+  const q = query.trim().toLowerCase();
+  const stats = collectAccountGroupStats(state.accounts);
+  const rows = [
+    { name: ACCOUNT_GROUP_ALL, label: "All accounts", count: state.accounts.length },
+    ...stats.groups.map((g) => ({ name: g.name, label: g.name, count: g.count })),
+    ...(stats.ungroupedCount ? [{ name: ACCOUNT_GROUP_UNGROUPED, label: "Uncategorized", count: stats.ungroupedCount }] : []),
+  ].filter((r) => !q || r.label.toLowerCase().includes(q));
+  return `<div class="ce-hub-cats">
+    <div class="ce-hub-cats-head"><strong>Categories</strong><span>${stats.groups.length} categories</span></div>
+    ${rows.map((r) => `<button class="ce-hub-cat ${selectedAccountGroupFilter === r.name ? "active" : ""}" data-account-group-filter="${escapeHtml(r.name)}" type="button"><span>${escapeHtml(r.label)}</span><b>${r.count}</b></button>`).join("")}
+    <button class="ce-hub-cat manage" data-open-account-groups="all" type="button"><span>Manage categories</span><b>+</b></button>
+    <p class="ce-hub-note">Assign a category from an account's edit screen (group field). Filtering here also filters Chats.</p>
+  </div>`;
+}
+function renderCeHub(state: ManagerSnapshot): string {
+  const total = state.accounts.length;
+  const authed = state.accounts.filter((a) => a.authState === "authenticated").length;
+  const stats = collectAccountGroupStats(state.accounts);
+  const filter = resolveEffectiveAccountGroupFilter(state.accounts);
+  const shown = state.accounts.filter((a) => matchesAccountGroupFilter(a, filter));
+  const byProvider = state.providers
+    .map((prov) => ({ prov, list: shown.filter((a) => a.providerId === prov.id) }))
+    .filter((x) => x.list.length);
+  const cats = Array.from(new Set(shown.map(ceHubCategoryOf))).sort((a, b) => a.localeCompare(b));
+  const card = (label: string, value: number, sub: string) =>
+    `<div class="ce-hub-card"><span>${label}</span><strong>${value}</strong><small>${sub}</small></div>`;
+  return `<div class="ce-hub">
+    <header class="ce-hub-head">
+      <img src="/codeenum-icon.png" alt="" class="ce-hub-logo" />
+      <div><h1>CE Hub</h1><p>codEEnum Multi Muse dashboard</p></div>
+    </header>
+    <section class="ce-hub-cards">
+      ${card("Accounts", total, `${authed} signed in`)}
+      ${card("Providers", byProvider.length, "with accounts")}
+      ${card("Categories", stats.groups.length, `${stats.ungroupedCount} uncategorized`)}
+      ${card("Group chats", state.groupChats.length, "multi-account")}
+    </section>
+    ${total === 0 ? `<div class="ce-hub-empty">No accounts yet. Add your first account from Chats, then organize it into a category.</div>` : ""}
+    ${cats.map((cat) => {
+      const list = shown.filter((a) => ceHubCategoryOf(a) === cat);
+      return `<section class="ce-hub-section">
+        <h2>${escapeHtml(cat)} <span>${list.length}</span></h2>
+        <div class="ce-hub-grid">${list.map((acc) => {
+          const prov = state.providers.find((x) => x.id === acc.providerId);
+          const active = state.activeAccount?.providerId === acc.providerId && state.activeAccount?.uuid === acc.uuid;
+          return `<button class="ce-hub-account ${active ? "active" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" type="button" title="Open ${escapeHtml(acc.alias)}">
+            <span class="ce-hub-acc-top"><b>${escapeHtml(acc.alias)}</b><i class="${acc.authState === "authenticated" ? "on" : "off"}"></i></span>
+            <span>${escapeHtml(prov ? localizeProviderShortName(prov) : acc.providerId)}</span>
+            <small>${escapeHtml(acc.quotaText || (acc.authState === "authenticated" ? "Signed in" : "Signed out"))}</small>
+          </button>`;
+        }).join("")}</div>
+      </section>`;
+    }).join("")}
+  </div>`;
 }
 
 function resolveEffectiveAccountGroupFilter(scopeAccounts: AccountRecord[]): string {
@@ -8510,6 +8579,8 @@ function renderDesktopMiddleColumn(state: ManagerSnapshot, provider: ProviderInf
   let bodyHtml = "";
   if (extTab && extCtx) {
     bodyHtml = extTab.renderList(extCtx);
+  } else if (desktopTab === "cehub") {
+    bodyHtml = renderCeHubCategories(state, desktopSearchQuery);
   } else if (desktopTab === "chats") {
     bodyHtml = renderDesktopChatsTab(state, desktopSearchQuery);
   } else if (desktopTab === "contacts") {
@@ -8919,6 +8990,9 @@ function renderDesktopStageArea(
   provider: ProviderInfo,
   isGroupsView: boolean
 ): string {
+  if (desktopTab === "cehub") {
+    return `<main class="wx-stage ce-hub-stage">${renderCeHub(state)}</main>`;
+  }
   const extTab = findDesktopExtensionTab(desktopTab);
   if (extTab) {
     const extCtx = buildDesktopExtensionContext(state);
@@ -12523,6 +12597,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       { id: "appearance", label: t("外观") },
       { id: "automation", label: t("智能与保活") },
       { id: "broadcast" as const, label: t("一键群发") },
+      { id: "compare" as const, label: "Compare" },
       { id: "notifications", label: t("消息提醒") },
       ...(!isMobile
         ? [
@@ -13271,6 +13346,63 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="modal-hint">${tHtml("发送渠道与提示词自动保存在本地；点击「一键发送」后后台并发执行各账号回复。")}</div>
     `;
 
+    const compareAccounts = availableBroadcastChannels.flatMap((item) =>
+      item.accounts.map((a) => ({ key: `${a.providerId}:${a.uuid}`, label: `${item.label} · ${a.alias || a.uuid}`, account: a })),
+    );
+    const compareSelectedSet = new Set(modal.compareSelected);
+    const compareResults = modal.compareResults ?? {};
+    const compareStartedAtMs = modal.compareStartedAtMs ?? 0;
+    const compareSending = Boolean(modal.compareSending);
+    const compareColumns = compareAccounts
+      .filter((item) => compareSelectedSet.has(item.key))
+      .map((item) => {
+        const result = compareResults[item.key];
+        const chat = (state.cueDirectChats ?? []).find(
+          (c) => `${c.providerId ?? "cue"}:${c.accountUuid}` === item.key,
+        );
+        const replies = (chat?.messages ?? []).filter(
+          (m) => m.role === "assistant" && (!compareStartedAtMs || m.createdAtMs >= compareStartedAtMs - 5000),
+        );
+        const latest = replies[replies.length - 1];
+        const statusText = result
+          ? result.status === "error"
+            ? `Error: ${result.error ?? "send failed"}`
+            : latest
+              ? latest.status === "done"
+                ? "Replied"
+                : `Replying (${latest.status})`
+              : "Sent, waiting for reply..."
+          : "Not sent yet";
+        return `<div class="compare-col" style="flex:1 1 220px;min-width:220px;border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;">
+          <div style="font-weight:600;">${escapeHtml(item.label)}</div>
+          <div class="modal-hint">${escapeHtml(statusText)}</div>
+          <div style="white-space:pre-wrap;word-break:break-word;margin-top:6px;">${latest ? escapeHtml(latest.content) : ""}</div>
+        </div>`;
+      })
+      .join("");
+    const compareTabHtml = `
+      <div class="appearance-section">
+        <div class="modal-desc">Send one prompt to selected signed-in accounts and compare their replies side by side in codEEnum Multi Muse.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;">
+          ${compareAccounts.length === 0 ? `<div class="modal-hint">No signed-in accounts available. Sign in to at least two accounts first.</div>` : compareAccounts.map((item) => `
+            <label class="modal-check-row" style="gap:6px;">
+              <input type="checkbox" class="setting-checkbox" data-compare-account="${escapeHtml(item.key)}" ${compareSelectedSet.has(item.key) ? "checked" : ""} ${compareSending ? "disabled" : ""} />
+              <span>${escapeHtml(item.label)}</span>
+            </label>`).join("")}
+        </div>
+        <textarea id="modal-compare-prompt" class="modal-input" rows="3" style="width:100%;resize:vertical;" placeholder="Prompt to compare..." ${compareSending ? "disabled" : ""}>${escapeHtml(modal.comparePrompt)}</textarea>
+        <div class="broadcast-send-actions" style="margin-top:8px;">
+          <button id="modal-compare-send-btn" class="btn primary" type="button" ${compareSending || compareSelectedSet.size < 2 || !modal.comparePrompt.trim() ? "disabled" : ""}>
+            ${compareSending ? "Sending..." : `Compare (${compareSelectedSet.size} accounts)`}
+          </button>
+          <button id="modal-compare-refresh-btn" class="btn" type="button">Refresh replies</button>
+        </div>
+        ${compareSelectedSet.size > 0 && compareSelectedSet.size < 2 ? `<div class="modal-hint">Select at least two accounts to compare.</div>` : ""}
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;">${compareColumns}</div>
+      </div>
+      <div class="modal-hint">Replies appear as each account answers. Use Refresh replies to update.</div>
+    `;
+
     const macPermsHtml =
       !isMobile && state.platform === "macos"
         ? `
@@ -13664,6 +13796,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         ? automationTabHtml
         : activeTab === "broadcast"
         ? broadcastTabHtml
+        : activeTab === "compare"
+        ? compareTabHtml
         : activeTab === "notifications"
         ? notificationsTabHtml
         : activeTab === "computer" && !isMobile
@@ -25925,6 +26059,11 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       })(),
       broadcastSending: false,
       broadcastProgress: null,
+      comparePrompt: "",
+      compareSelected: [],
+      compareSending: false,
+      compareStartedAtMs: 0,
+      compareResults: {},
       cuEnabledDraft: Boolean(cu?.enabled),
       cuApprovalModeDraft: cu?.approvalMode ?? "auto_gui_ask_shell",
       cuMaxStepsDraft: cu?.maxSteps ?? 0,
@@ -30687,6 +30826,52 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       }
     } finally {
       currentModal.broadcastSending = false;
+      if (modal === currentModal) render();
+    }
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-compare-account]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (modal.kind !== "settings") return;
+      const key = cb.dataset.compareAccount || "";
+      const set = new Set(modal.compareSelected);
+      if (cb.checked) set.add(key); else set.delete(key);
+      modal.compareSelected = [...set];
+      render();
+    });
+  });
+  document.querySelector<HTMLTextAreaElement>("#modal-compare-prompt")?.addEventListener("input", (ev) => {
+    if (modal.kind !== "settings") return;
+    modal.comparePrompt = (ev.currentTarget as HTMLTextAreaElement).value;
+    const btn = document.querySelector<HTMLButtonElement>("#modal-compare-send-btn");
+    if (btn) btn.disabled = Boolean(modal.compareSending) || modal.compareSelected.length < 2 || !modal.comparePrompt.trim();
+  });
+  document.querySelector<HTMLButtonElement>("#modal-compare-refresh-btn")?.addEventListener("click", () => render());
+  document.querySelector<HTMLButtonElement>("#modal-compare-send-btn")?.addEventListener("click", async () => {
+    const currentModal = modal;
+    if (currentModal.kind !== "settings" || currentModal.compareSending || !snapshot) return;
+    const content = currentModal.comparePrompt.trim();
+    const targets = snapshot.accounts.filter(
+      (a) => a.authState === "authenticated" && currentModal.compareSelected.includes(`${a.providerId}:${a.uuid}`),
+    );
+    if (!content || targets.length < 2) return;
+    currentModal.compareSending = true;
+    currentModal.compareStartedAtMs = Date.now();
+    currentModal.compareResults = {};
+    render();
+    try {
+      await Promise.all(targets.map(async (acc) => {
+        const key = `${acc.providerId}:${acc.uuid}`;
+        try {
+          snapshot = await invoke<ManagerSnapshot>("send_direct_message", { providerId: acc.providerId, uuid: acc.uuid, content });
+          currentModal.compareResults = { ...currentModal.compareResults, [key]: { status: "sent" } };
+        } catch (err) {
+          currentModal.compareResults = { ...currentModal.compareResults, [key]: { status: "error", error: String(err) } };
+        }
+        if (modal === currentModal) render();
+      }));
+    } finally {
+      currentModal.compareSending = false;
       if (modal === currentModal) render();
     }
   });
