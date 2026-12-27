@@ -2603,6 +2603,7 @@ const CUSTOM_SITE_PRESETS: Array<{ name: string; shortName: string; entryUrl: st
   { name: "Gemini", shortName: "Gemini", entryUrl: "https://gemini.google.com/", allowedHosts: "accounts.google.com" },
   { name: "DeepSeek", shortName: "DS", entryUrl: "https://chat.deepseek.com/", allowedHosts: "" },
   { name: "Kimi", shortName: "Kimi", entryUrl: "https://kimi.moonshot.cn/", allowedHosts: "kimi.com" },
+  { name: "Perplexity", shortName: "Perplexity", entryUrl: "https://www.perplexity.ai/", allowedHosts: "accounts.google.com" },
   { name: "Grok", shortName: "Grok", entryUrl: "https://grok.com/", allowedHosts: "x.ai, accounts.x.ai" },
 ];
 
@@ -10016,8 +10017,8 @@ function renderProviderLogo(provider: ProviderInfo, extraClass = ""): string {
     return `<img src="${cfg.src}" alt="${escapeHtml(provider.shortName)}" class="${cls}" draggable="false" />`;
   }
   const initial = Array.from(provider.shortName.trim())[0]?.toUpperCase() || "A";
-  const color = provider.isCustom ? customProviderBadgeColor(provider.id) : "";
-  const styleAttr = color ? ` style="background:${color};color:#fff"` : "";
+  const color = customProviderBadgeColor(provider.id);
+  const styleAttr = ` style="background:${color};color:#fff"`;
   const tagCls = `group-provider-tag ${extraClass} ${unsupportedCls}`.trim();
   return `<span class="${escapeHtml(tagCls)}"${styleAttr}>${escapeHtml(initial)}</span>`;
 }

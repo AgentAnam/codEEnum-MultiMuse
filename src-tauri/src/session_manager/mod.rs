@@ -2666,6 +2666,16 @@ impl SessionManager {
     let warm_accounts = Vec::new();
 
     let mut providers = all_provider_infos();
+    // Hide the Chinese Xiaodou provider from selection UI unless the user
+    // already has Xiaodou accounts (then it shows with its English name).
+    if !locked
+      .store
+      .accounts
+      .iter()
+      .any(|a| a.provider_id.as_str() == "xiaodou")
+    {
+      providers.retain(|p| p.id.as_str() != "xiaodou");
+    }
     if !locked.store.settings.provider_order.is_empty() {
       let rank: HashMap<&str, usize> = locked
         .store
