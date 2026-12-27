@@ -51,6 +51,7 @@ if (typeof window !== "undefined") {
   });
 }
 import "./styles.css";
+import { mountPrivacyPinButton, privacyPinGate } from "./privacy_pin";
 import {
   attachLiquidLens,
   animateModalMorphClose,
@@ -35868,6 +35869,8 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  await privacyPinGate();
+  mountPrivacyPinButton();
   try {
     snapshot = await withBootTimeout(
       invoke<ManagerSnapshot>("get_manager_state"),

@@ -13,6 +13,7 @@ mod mcp_bridge;
 mod note_agent;
 mod observability;
 mod platform;
+mod privacy_pin;
 mod protocol_client;
 mod protocol_cue;
 mod protocol_dot;
@@ -4750,6 +4751,10 @@ pub fn run() {
       build_diagnostic_preview,
       export_diagnostic_bundle,
       submit_diagnostic_report,
+      privacy_pin::privacy_pin_status,
+      privacy_pin::privacy_pin_verify,
+      privacy_pin::privacy_pin_set,
+      privacy_pin::privacy_pin_remove,
     ])
     .build(tauri::generate_context!())
     .expect("error while building tauri application")
