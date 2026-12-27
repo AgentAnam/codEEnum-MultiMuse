@@ -6,12 +6,14 @@ Infinite your information. Manage multiple Muse accounts in isolated sessions �
 
 ## Features
 
-- **CE Hub** — dashboard with account/provider/category/group-chat counts, accounts grouped by category; click an account to open or switch to it.
+- **CE Hub / CE Workspace** — dashboard with account/provider/category/group-chat counts, accounts grouped by category, Quick Actions (Add, Broadcast, Compare, Command, Privacy Lock, Global Notebook, Contacts, Proxies), and an AI Platforms grid with per-platform add and account/signed-in counts. Click an account to open or switch to it. Brand badges show on CE Hub accounts.
 - **Categories** — filter accounts by category (All / each category / Uncategorized / Manage categories) in CE Hub and Chats. Assign a category from the account edit group field.
-- **Broadcast** — Settings → 1-Click Broadcast: send one prompt to all, or one channel's, signed-in accounts, with progress and errors.
-- **Compare** — Settings → Compare: select 2+ signed-in accounts, send one prompt in parallel, and view replies side by side with status and Refresh. Providers that do not populate direct-chat records may stay on "waiting" even after answering in their webview.
+- **Broadcast** — send one prompt to all, or selected, signed-in accounts, with target chips, saved + built-in prompt templates, recent-broadcast history with Reuse, progress and errors.
+- **Compare** — select 2+ signed-in accounts, send one prompt in parallel, and view replies side by side with status, Refresh, copy reply and Save to Notes. Providers that do not populate direct-chat records may stay on "waiting" even after answering in their webview.
 - **Privacy PIN** — optional app-open lock, 4–12 digits, Argon2id-hashed (PIN itself never stored), 5 failed attempts = 60-second lockout. Change/remove requires the current PIN. **If you forget the PIN there is no recovery** — you must delete the app data file `privacy-pin.json` in the app data folder, which also removes the lock; keep a note of your PIN somewhere safe.
-- Isolated account sessions, English-only UI, codEEnum branding.
+- **Providers (beta.3)** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
+- Contacts, Proxies, Global Notebook/Notes, and a Thanks FAQ.
+- Isolated account sessions, English-only UI, codEEnum branding with a transparent, reasonably bigger taskbar/desktop/Android icon and transparent in-app logo.
 
 ## Requirements
 
@@ -20,9 +22,13 @@ Infinite your information. Manage multiple Muse accounts in isolated sessions �
 
 ## Install
 
-1. Download the exe/APK from the GitHub Actions run artifacts (no Release published yet).
-2. Verify the SHA-256: checksums are printed in the workflow run log only (Windows `Get-FileHash`, Android `sha256sum` steps) — they are not bundled as a checksum file in the artifact. Compare your file's hash with the log value before installing.
-3. Windows: run the setup exe and follow the installer. Android: open the APK and allow install if prompted.
+1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.3](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.3)
+   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.3/codEEnum-MultiMuse-windows-x64-setup.exe)
+   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.3/codEEnum-MultiMuse-android-arm64-debug.apk)
+2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
+   - exe: `48e22c6c119b80e0cf5a227656096d7437fce9ff732e7157630d9ca4c1896627`
+   - APK: `c50054ae133b84b35581c043141578131fc15e5691bcf1a896a04c2d8bb7b19c`
+3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Build
 
