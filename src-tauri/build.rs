@@ -194,6 +194,10 @@ const APP_COMMANDS: &[&str] = &[
   "test_mcp_server",
   "pick_local_attachment_files",
   "stop_group_relay",
+  "privacy_pin_status",
+  "privacy_pin_verify",
+  "privacy_pin_set",
+  "privacy_pin_remove",
 ];
 
 fn inject_local_build_env() {

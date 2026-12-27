@@ -24,7 +24,16 @@ const digits = (v: string) => v.replace(/\D/g, "").slice(0, 12);
 /** Blocks until unlocked when a PIN is set. Call before loading app state. */
 export async function privacyPinGate(): Promise<void> {
   let enabled = false;
-  try { enabled = await invoke<boolean>("privacy_pin_status"); } catch { return; }
+  for (;;) {
+    try { enabled = await invoke<boolean>("privacy_pin_status"); break; }
+    catch (e) {
+      // Fail closed: never open the app when PIN status cannot be verified.
+      await new Promise<void>((resolve) => {
+        const el = overlay(`<h2>Privacy Lock</h2><p>Could not verify Privacy PIN status. The app stays locked.</p><div class="ce-pin-err">${String(e)}</div><button id="ce-pin-retry">Retry</button>`);
+        el.querySelector("#ce-pin-retry")!.addEventListener("click", () => { el.remove(); resolve(); });
+      });
+    }
+  }
   if (!enabled) return;
   await new Promise<void>((resolve) => {
     const el = overlay(`<h2>codEEnum Multi Muse</h2><p>Enter your Privacy PIN to unlock</p>
