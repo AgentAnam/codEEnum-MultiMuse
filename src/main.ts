@@ -7338,7 +7338,7 @@ function renderDesktopQuickMenu(state: ManagerSnapshot): string {
       <div class="wx-plus-divider"></div>
       <button class="wx-plus-item" data-desktop-quick-action="custom-provider" type="button">
         <span class="wx-plus-icon">${ICON_PLUS}</span>
-        <span>${tHtml("添加自定义 AI 站点")}</span>
+        <span>Add Custom Provider (third-party)</span>
       </button>
       <button class="wx-plus-item" data-desktop-quick-action="external" type="button">
         <span class="wx-plus-icon">${ICON_CONTACTS}</span>
@@ -7605,6 +7605,7 @@ function renderCeHub(state: ManagerSnapshot): string {
     </section>
     <section class="ce-hub-section"><h2>Quick Actions</h2><div class="ce-hub-actions">
       <button data-ce-action="add" type="button"><b>+</b><span>Add Account</span></button>
+      <button data-desktop-quick-action="custom-provider" type="button"><b>＋</b><span>Add Custom Provider</span></button>
       <button data-open-settings-tab="broadcast" type="button"><b>◎</b><span>Broadcast</span></button>
       <button data-open-settings-tab="compare" type="button"><b>◫</b><span>Compare</span></button>
       <button data-ce-action="command" type="button"><b>⌘K</b><span>Command</span></button>
@@ -7615,6 +7616,7 @@ function renderCeHub(state: ManagerSnapshot): string {
     </div></section>
     <section class="ce-hub-section"><h2>AI Platforms <span>tap + to add account</span></h2><div class="ce-hub-grid">
       ${state.providers.filter((prov)=>prov.enabled).map((prov)=>{const n=state.accounts.filter((a)=>a.providerId===prov.id).length;const on=state.accounts.filter((a)=>a.providerId===prov.id&&a.authState==="authenticated").length;return `<div class="ce-hub-account ce-platform"><span class="ce-hub-acc-top"><b>${escapeHtml(localizeProviderShortName(prov))}</b><button class="ce-add-btn" data-desktop-quick-add="${escapeHtml(prov.id)}" type="button" title="Add ${escapeHtml(localizeProviderShortName(prov))} account">+</button></span><small>${n} accounts · ${on} signed in · isolated session</small></div>`;}).join("")}
+      <div class="ce-hub-account ce-platform"><span class="ce-hub-acc-top"><b>Custom Provider</b><button class="ce-add-btn" data-desktop-quick-action="custom-provider" type="button" title="Add a third-party / custom AI provider">+</button></span><small>Third-party AI site · add any provider by URL</small></div>
     </div></section>
     ${total === 0 ? `<div class="ce-hub-empty">No accounts yet. Add your first account from Chats, then organize it into a category.</div>` : ""}
     ${cats.map((cat) => {
@@ -17063,6 +17065,7 @@ function renderMobileQuickMenu(state: ManagerSnapshot): string {
           return `<button class="mobile-quick-item ${unsupported ? "is-unsupported" : ""}" data-quick-add-provider="${escapeHtml(p.id)}" ${unsupported ? `title="${tHtml("暂未支持")}" disabled aria-disabled="true"` : ""} type="button">${renderProviderLogo(p, "mobile-quick-logo")}<span>${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}</span></button>`;
         })
         .join("")}
+      <button class="mobile-quick-item" data-quick-action="custom-provider" type="button">${ICON_PLUS}<span>Add Custom Provider</span></button>
       <button class="mobile-quick-item" data-quick-action="external" type="button">${ICON_USER_PLUS}<span>${tHtml("API / CLI 成员")}</span></button>
       <button class="mobile-quick-item" data-quick-action="sync" type="button">${ICON_SYNC}<span>${tHtml("多端加密同步")}</span></button>
     </div>
@@ -22550,6 +22553,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       mobileQuickMenuOpen = false;
       if (action === "create-group") {
         await openCreateGroupModal(state);
+      } else if (action === "custom-provider") {
+        await setModal({ kind: "custom-provider", nameDraft: "", shortNameDraft: "", entryUrlDraft: "", allowedHostsDraft: "" });
       } else if (action === "external") {
         await openExternalAgentsModal();
       } else if (action === "sync") {
