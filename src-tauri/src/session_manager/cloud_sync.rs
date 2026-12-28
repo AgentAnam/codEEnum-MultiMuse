@@ -5248,6 +5248,7 @@ impl SessionManager {
     self
       .account_apply_session(app, clean_url, auth, auth_status)
       .await
+  }
 
   pub async fn account_list_devices(
     &self,
