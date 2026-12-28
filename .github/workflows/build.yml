@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  DIEHAO_SERVER_URL: https://sync.codeenum.com
 jobs:
   windows:
     name: Windows x64 exe

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-beta.7 — 2026-12-28
+
+- Google sign-in wired end to end: free Cloudflare Worker sync server (`sync-server-cf/`, route `sync.codeenum.com`) with `/auth/google/start`, `/auth/google/callback` (code exchange + ID-token JWKS verification) and one-time `/auth/google/poll` session handoff; app **Continue with Google** button enabled with the sync server URL (default `https://sync.codeenum.com`), opens the system browser and polls for the session. Google OAuth secrets live only as Cloudflare Worker secrets — until the owner sets them, sign-in honestly reports not configured. No fake login.
+
 ## 1.0.0-beta.6 — 2026-12-28
 
 - Updater is prerelease-aware: beta builds now find newer beta prereleases via the GitHub releases list (the old `/releases/latest` check skipped prereleases), prerelease versions compare correctly (beta.5 → beta.6), and each release publishes a `latest.json` manifest asset (generated in CI by `scripts/make-latest-json.mjs`) with per-platform URL/SHA-256/size. Manual beta update steps are documented in the README.

@@ -411,3 +411,34 @@ test("login reuses requested deviceId and cleans offline duplicate same-platform
   const devs = await (await req("GET", "/v1/auth/devices", { token: relogin.accessToken })).json();
   assert.equal(devs.devices.length, 4);
 });
+
+test("google sign-in routes: health, unconfigured, start redirect, poll pending", async () => {
+  const plain = createMockHarness({ ALLOW_REGISTER: "first_only" });
+  const health = await (await plain.req("GET", "/")).json();
+  assert.equal(health.ok, true);
+  assert.equal(health.googleConfigured, false);
+  const unconfigured = await plain.req("GET", "/auth/google/start?poll=abcdefghijklmnop1234");
+  assert.equal(unconfigured.status, 503);
+  assert.match(await unconfigured.text(), /not configured/);
+
+  const configured = createMockHarness({
+    ALLOW_REGISTER: "first_only",
+    GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+    GOOGLE_CLIENT_SECRET: "test-secret",
+    SESSION_SECRET: "test-session-secret",
+  });
+  const health2 = await (await configured.req("GET", "/health")).json();
+  assert.equal(health2.googleConfigured, true);
+  const start = await configured.req("GET", "/auth/google/start?poll=abcdefghijklmnop1234&platform=windows");
+  assert.equal(start.status, 302);
+  const location = new URL(start.headers.get("location"));
+  assert.equal(location.origin + location.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
+  assert.equal(location.searchParams.get("redirect_uri"), "https://sync.example.com/auth/google/callback");
+  assert.equal(location.searchParams.get("scope"), "openid email profile");
+  assert.ok(location.searchParams.get("state"));
+  const poll = await configured.req("GET", "/auth/google/poll?poll=abcdefghijklmnop1234");
+  assert.equal(poll.status, 202);
+  assert.deepEqual(await poll.json(), { pending: true });
+  const badCallback = await configured.req("GET", "/auth/google/callback?code=x&state=bad.bad");
+  assert.equal(badCallback.status, 400);
+});

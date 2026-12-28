@@ -5041,6 +5041,134 @@ impl SessionManager {
     Err("请先登录叠号账号".to_string())
   }
 
+  async fn account_apply_session(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    clean_url: String,
+    auth: crate::self_hosted_sync::SelfHostedAuthResult,
+    auth_status: String,
+  ) -> Result<ManagerSnapshot, String> {
+    let (rt_cfg, should_pull) = {
+      let mut locked = self.inner.lock().await;
+      let previous_account = locked.store.cloud_account.clone();
+      let previous_webdav = locked.store.settings.webdav.clone();
+      locked.store.cloud_account = crate::storage::CloudAccountSession {
+        server_url: clean_url.clone(),
+        user_id: auth.user_id,
+        username: auth.username.clone(),
+        access_token: auth.access_token.clone(),
+        device_id: auth.device_id.clone(),
+        plan: if auth.plan.trim().is_empty() {
+          "free".to_string()
+        } else {
+          auth.plan
+        },
+        plan_expires_at_ms: auth.plan_expires_at_ms,
+        max_devices: 0,
+        logged_in_at_ms: now_ms(),
+      };
+
+      let (can_link_webdav, identity_changed) = {
+        let w = &locked.store.settings.webdav;
+        let same_origin = w.provider == CloudSyncProvider::SelfHosted
+          && crate::self_hosted_sync::same_server_origin(&w.url, &clean_url);
+        let has_active_other_sync = !w.url.trim().is_empty()
+          && !same_origin
+          && (!w.auth_token.trim().is_empty()
+            || !w.password.trim().is_empty()
+            || w.auto_sync_enabled);
+        let can_link = !has_active_other_sync;
+        let changed = w.provider != CloudSyncProvider::SelfHosted
+          || !same_origin
+          || w.username.trim() != auth.username;
+        (can_link, changed)
+      };
+      let mut synced_cfg = None;
+      let mut pull = false;
+      if can_link_webdav {
+        if identity_changed {
+          locked.remote_hosts.clear();
+        }
+        let w = &mut locked.store.settings.webdav;
+        w.provider = CloudSyncProvider::SelfHosted;
+        w.url = clean_url.clone();
+        w.username = auth.username.clone();
+        w.password.clear();
+        w.auth_token = auth.access_token.clone();
+        w.sync_device_id = auth.device_id.clone();
+        if identity_changed {
+          w.auto_sync_enabled = false;
+          w.sync_passphrase.clear();
+          w.sync_events_cursor = 0;
+          w.last_remote_exported_at_ms = 0;
+        }
+        w.last_sync_status = auth_status.clone();
+        if w.auto_sync_enabled && w.sync_passphrase.trim().chars().count() >= 4 {
+          synced_cfg = Some(w.clone());
+          pull = true;
+        }
+      }
+
+      if let Err(err) = locked.persist_metadata() {
+        locked.store.cloud_account = previous_account;
+        locked.store.settings.webdav = previous_webdav;
+        return Err(err);
+      }
+      (synced_cfg, pull)
+    };
+    self.trigger_telemetry_flush();
+
+    if should_pull {
+      self.run_cloud_auto_pull(app, false).await;
+      let _ = self.self_hosted_sync_pull_events_internal(app).await;
+    }
+    if let Some(cfg) = rt_cfg {
+      self
+        .self_hosted_rt
+        .sync_with_config(Arc::clone(self), app.clone(), cfg);
+    }
+
+    crate::welfare::invalidate_all_welfare_caches().await;
+    let snap = self.get_snapshot().await;
+    self.emit_snapshot(app, &snap);
+    Ok(snap)
+  }
+
+  pub async fn account_google_session(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    server_url: String,
+    user_id: String,
+    username: String,
+    device_id: String,
+    access_token: String,
+  ) -> Result<ManagerSnapshot, String> {
+    let clean_url = server_url.trim().trim_end_matches('/').to_string();
+    if !(clean_url.starts_with("https://") || clean_url.starts_with("http://127.0.0.1")) {
+      return Err("Google sign-in server URL must be https".to_string());
+    }
+    if user_id.trim().is_empty() || username.trim().is_empty() || access_token.trim().is_empty() {
+      return Err("Google sign-in session was incomplete".to_string());
+    }
+    crate::observability::record_feature("account.google_login");
+    let auth = crate::self_hosted_sync::SelfHostedAuthResult {
+      user_id,
+      username: username.clone(),
+      device_id,
+      access_token,
+      plan: "free".to_string(),
+      plan_expires_at_ms: 0,
+    };
+    self
+      .account_apply_session(
+        app,
+        clean_url,
+        auth,
+        format!("Signed in with Google as {username}"),
+      )
+      .await
+  }
+
   pub async fn account_auth(
     self: &Arc<Self>,
     app: &AppHandle,
@@ -5112,96 +5240,14 @@ impl SessionManager {
     } else {
       "account.login"
     });
-
-    let (rt_cfg, should_pull) = {
-      let mut locked = self.inner.lock().await;
-      let previous_account = locked.store.cloud_account.clone();
-      let previous_webdav = locked.store.settings.webdav.clone();
-      locked.store.cloud_account = crate::storage::CloudAccountSession {
-        server_url: clean_url.clone(),
-        user_id: auth.user_id,
-        username: auth.username.clone(),
-        access_token: auth.access_token.clone(),
-        device_id: auth.device_id.clone(),
-        plan: if auth.plan.trim().is_empty() {
-          "free".to_string()
-        } else {
-          auth.plan
-        },
-        plan_expires_at_ms: auth.plan_expires_at_ms,
-        max_devices: 0,
-        logged_in_at_ms: now_ms(),
-      };
-
-      let (can_link_webdav, identity_changed) = {
-        let w = &locked.store.settings.webdav;
-        let same_origin = w.provider == CloudSyncProvider::SelfHosted
-          && crate::self_hosted_sync::same_server_origin(&w.url, &clean_url);
-        let has_active_other_sync = !w.url.trim().is_empty()
-          && !same_origin
-          && (!w.auth_token.trim().is_empty()
-            || !w.password.trim().is_empty()
-            || w.auto_sync_enabled);
-        let can_link = !has_active_other_sync;
-        let changed = w.provider != CloudSyncProvider::SelfHosted
-          || !same_origin
-          || w.username.trim() != auth.username;
-        (can_link, changed)
-      };
-      let mut synced_cfg = None;
-      let mut pull = false;
-      if can_link_webdav {
-        if identity_changed {
-          locked.remote_hosts.clear();
-        }
-        let w = &mut locked.store.settings.webdav;
-        w.provider = CloudSyncProvider::SelfHosted;
-        w.url = clean_url.clone();
-        w.username = auth.username.clone();
-        w.password.clear();
-        w.auth_token = auth.access_token.clone();
-        w.sync_device_id = auth.device_id.clone();
-        if identity_changed {
-          w.auto_sync_enabled = false;
-          w.sync_passphrase.clear();
-          w.sync_events_cursor = 0;
-          w.last_remote_exported_at_ms = 0;
-        }
-        w.last_sync_status = if is_register {
-          format!("已注册并登录账号 {}", auth.username)
-        } else {
-          format!("已登录账号 {}", auth.username)
-        };
-        if w.auto_sync_enabled && w.sync_passphrase.trim().chars().count() >= 4 {
-          synced_cfg = Some(w.clone());
-          pull = true;
-        }
-      }
-
-      if let Err(err) = locked.persist_metadata() {
-        locked.store.cloud_account = previous_account;
-        locked.store.settings.webdav = previous_webdav;
-        return Err(err);
-      }
-      (synced_cfg, pull)
+    let auth_status = if is_register {
+      format!("Registered and signed in as {}", auth.username)
+    } else {
+      format!("Signed in as {}", auth.username)
     };
-    self.trigger_telemetry_flush();
-
-    if should_pull {
-      self.run_cloud_auto_pull(app, false).await;
-      let _ = self.self_hosted_sync_pull_events_internal(app).await;
-    }
-    if let Some(cfg) = rt_cfg {
-      self
-        .self_hosted_rt
-        .sync_with_config(Arc::clone(self), app.clone(), cfg);
-    }
-
-    crate::welfare::invalidate_all_welfare_caches().await;
-    let snap = self.get_snapshot().await;
-    self.emit_snapshot(app, &snap);
-    Ok(snap)
-  }
+    self
+      .account_apply_session(app, clean_url, auth, auth_status)
+      .await
 
   pub async fn account_list_devices(
     &self,

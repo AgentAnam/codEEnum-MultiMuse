@@ -165,6 +165,7 @@ const APP_COMMANDS: &[&str] = &[
   "self_hosted_sync_logout",
   "self_hosted_sync_pull_events_now",
   "account_auth",
+  "account_google_session",
   "account_change_password",
   "account_send_password_reset_code",
   "account_confirm_password_reset",

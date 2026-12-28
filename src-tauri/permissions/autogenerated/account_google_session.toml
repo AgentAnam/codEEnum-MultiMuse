@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-account-google-session"
+description = "Enables the account_google_session command without any pre-configured scope."
+commands.allow = ["account_google_session"]
+
+[[permission]]
+identifier = "deny-account-google-session"
+description = "Denies the account_google_session command without any pre-configured scope."
+commands.deny = ["account_google_session"]

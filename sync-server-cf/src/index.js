@@ -186,6 +186,71 @@ async function readJsonBody(request, maxBytes) {
   }
 }
 
+
+// ---- codEEnum Google sign-in (Cloudflare Worker, free tier) ----
+// Secrets (wrangler secret put, never in files): GOOGLE_CLIENT_ID,
+// GOOGLE_CLIENT_SECRET, SESSION_SECRET. Optional var GOOGLE_ALLOWED_EMAILS
+// (comma-separated) allows those Google accounts to register after the
+// first user exists; otherwise Google registration is first-user only,
+// matching ALLOW_REGISTER=first_only for password accounts.
+function googleConfig(env) {
+  const clientId = String(env.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = String(env.GOOGLE_CLIENT_SECRET || "").trim();
+  const sessionSecret = String(env.SESSION_SECRET || "").trim() || clientSecret;
+  return { clientId, clientSecret, sessionSecret, configured: Boolean(clientId && clientSecret && sessionSecret) };
+}
+function htmlResp(status, title, body) {
+  const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:system-ui,sans-serif;margin:40px auto;max-width:520px;padding:0 20px;color:#111}h1{font-size:22px}p{color:#444;line-height:1.5}</style></head><body><h1>${esc(title)}</h1><p>${esc(body)}</p></body></html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
+async function hmacB64(secret, text) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+  return toBase64Url(new Uint8Array(sig));
+}
+async function signState(secret, payload) {
+  const body = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  return `${body}.${await hmacB64(secret, body)}`;
+}
+async function verifyState(secret, state) {
+  const parts = String(state || "").split(".");
+  if (parts.length !== 2) return null;
+  const expected = await hmacB64(secret, parts[0]);
+  if (!constantTimeEqualText(expected, parts[1])) return null;
+  const raw = fromBase64Url(parts[0]);
+  if (!raw) return null;
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(raw));
+    if (!payload || typeof payload !== "object" || Number(payload.exp || 0) < Date.now()) return null;
+    return payload;
+  } catch { return null; }
+}
+let googleJwksCache = null;
+async function verifyGoogleIdToken(idToken, clientId, nonce) {
+  const parts = String(idToken || "").split(".");
+  if (parts.length !== 3) throw new Error("invalid id_token");
+  const decode = (x) => JSON.parse(new TextDecoder().decode(fromBase64Url(x)));
+  const header = decode(parts[0]);
+  const claims = decode(parts[1]);
+  if (header.alg !== "RS256" || !header.kid) throw new Error("invalid id_token header");
+  if (!googleJwksCache || googleJwksCache.exp < Date.now()) {
+    const res = await fetch("https://www.googleapis.com/oauth2/v3/certs");
+    if (!res.ok) throw new Error("google certs unavailable");
+    googleJwksCache = { keys: (await res.json()).keys || [], exp: Date.now() + 3600_000 };
+  }
+  const jwk = googleJwksCache.keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error("unknown google signing key");
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromBase64Url(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+  if (!ok) throw new Error("id_token signature invalid");
+  const issOk = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
+  if (!issOk || claims.aud !== clientId || Number(claims.exp || 0) * 1000 < Date.now()) throw new Error("id_token claims invalid");
+  if (nonce && claims.nonce !== nonce) throw new Error("id_token nonce invalid");
+  if (!claims.sub || !claims.email || claims.email_verified !== true) throw new Error("google email not verified");
+  return claims;
+}
+const POLL_ID_RE = /^[A-Za-z0-9_-]{16,128}$/;
+
 export class SyncHubDO {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -245,6 +310,12 @@ export class SyncHubDO {
 
       CREATE INDEX IF NOT EXISTS idx_events_user_seq ON events(user_id, seq);
 
+      CREATE TABLE IF NOT EXISTS google_polls (
+        poll_hash TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        expires_at_ms INTEGER NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS blobs (
         user_id TEXT NOT NULL,
         sha256 TEXT NOT NULL,
@@ -262,6 +333,11 @@ export class SyncHubDO {
         PRIMARY KEY(user_id, sha256, chunk_index)
       );
     `);
+    const userCols = this.sql.exec("PRAGMA table_info(users)").toArray().map((r) => String(r.name));
+    if (!userCols.includes("google_sub")) {
+      this.sql.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+    }
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL");
     this.schemaReady = true;
   }
 
@@ -310,7 +386,7 @@ export class SyncHubDO {
     const cleanName =
       typeof deviceName === "string" && deviceName.trim()
         ? Array.from(deviceName.trim()).slice(0, 80).join("")
-        : "Diehao Client";
+        : "codEEnum Multi Muse";
     const cleanPlatform =
       typeof platform === "string" && platform.trim()
         ? Array.from(platform.trim()).slice(0, 32).join("")
@@ -433,23 +509,122 @@ export class SyncHubDO {
     const method = request.method.toUpperCase();
     const cfg = this.getConfig();
 
-    if (path === "/health" && method === "GET") {
+
+    if ((path === "/" || path === "/health") && method === "GET") {
       const row = this.sql.exec("SELECT EXISTS(SELECT 1 FROM users LIMIT 1) AS has_users").toArray()[0];
       const hasUsers = Boolean(row && Number(row.has_users) !== 0);
-      const registrationOpen =
-        cfg.allowRegister === "true"
-          ? true
-          : cfg.allowRegister === "false"
-            ? false
-            : !hasUsers;
+      const registrationOpen = cfg.allowRegister === "true" ? true : cfg.allowRegister === "false" ? false : !hasUsers;
       return jsonResp(200, {
         ok: true,
-        version: "0.6.1-cf",
+        service: "codEEnum Multi Muse sync",
+        version: "1.0.0-beta.7-cf",
         allowRegister: cfg.allowRegister,
         registrationOpen,
         hasUsers,
         requiresInviteCode: Boolean(cfg.inviteCode),
+        googleConfigured: googleConfig(this.env).configured,
       });
+    }
+
+    if (path === "/auth/google/start" && method === "GET") {
+      const g = googleConfig(this.env);
+      if (!g.configured) {
+        return htmlResp(503, "Google sign-in is not configured yet", "The sync server is running, but Google OAuth secrets are not set. The owner must create a Google Cloud OAuth client and set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and SESSION_SECRET as Cloudflare Worker secrets. Use username/password for now.");
+      }
+      const poll = (url.searchParams.get("poll") || "").trim();
+      if (!POLL_ID_RE.test(poll)) return htmlResp(400, "Invalid sign-in request", "Open Google sign-in from the codEEnum Multi Muse app so it can receive the session.");
+      const nonceBytes = new Uint8Array(16); crypto.getRandomValues(nonceBytes);
+      const state = await signState(g.sessionSecret, {
+        poll,
+        nonce: toBase64Url(nonceBytes),
+        deviceName: (url.searchParams.get("deviceName") || "codEEnum Multi Muse").slice(0, 80),
+        platform: (url.searchParams.get("platform") || "unknown").slice(0, 32),
+        deviceId: (url.searchParams.get("deviceId") || "").slice(0, 64),
+        exp: Date.now() + 10 * 60_000,
+      });
+      const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(state.split(".")[0])));
+      const auth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      auth.searchParams.set("client_id", g.clientId);
+      auth.searchParams.set("redirect_uri", `${url.origin}/auth/google/callback`);
+      auth.searchParams.set("response_type", "code");
+      auth.searchParams.set("scope", "openid email profile");
+      auth.searchParams.set("state", state);
+      auth.searchParams.set("nonce", payload.nonce);
+      auth.searchParams.set("prompt", "select_account");
+      return Response.redirect(auth.toString(), 302);
+    }
+
+    if (path === "/auth/google/callback" && method === "GET") {
+      const g = googleConfig(this.env);
+      if (!g.configured) return htmlResp(503, "Google sign-in is not configured yet", "Google OAuth secrets are not set on the sync server.");
+      const state = await verifyState(g.sessionSecret, url.searchParams.get("state") || "");
+      const code = url.searchParams.get("code") || "";
+      if (!state || !POLL_ID_RE.test(String(state.poll || "")) || !code) {
+        return htmlResp(400, "Google sign-in failed", "The sign-in link expired or was invalid. Go back to the app and try again.");
+      }
+      let claims;
+      try {
+        const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            code,
+            client_id: g.clientId,
+            client_secret: g.clientSecret,
+            redirect_uri: `${url.origin}/auth/google/callback`,
+            grant_type: "authorization_code",
+          }),
+        });
+        const tokenData = await tokenRes.json().catch(() => ({}));
+        if (!tokenRes.ok || !tokenData.id_token) throw new Error("token exchange failed");
+        claims = await verifyGoogleIdToken(tokenData.id_token, g.clientId, state.nonce);
+      } catch {
+        return htmlResp(401, "Google sign-in failed", "Google could not verify this sign-in. Go back to the app and try again.");
+      }
+      const email = String(claims.email).trim().toLowerCase();
+      const sub = String(claims.sub);
+      let rows = this.sql.exec("SELECT id, username FROM users WHERE google_sub = ?", sub).toArray();
+      if (rows.length === 0) rows = this.sql.exec("SELECT id, username FROM users WHERE username = ?", email).toArray();
+      let userId, username;
+      if (rows.length > 0) {
+        userId = String(rows[0].id); username = String(rows[0].username);
+        this.sql.exec("UPDATE users SET google_sub = ? WHERE id = ?", sub, userId);
+      } else {
+        const countRow = this.sql.exec("SELECT COUNT(*) AS cnt FROM users").toArray()[0];
+        const allowed = String(this.env.GOOGLE_ALLOWED_EMAILS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+        if (Number(countRow?.cnt || 0) > 0 && cfg.allowRegister !== "true" && !allowed.includes(email)) {
+          return htmlResp(403, "Registration is closed", "This sync server already has its first account. The owner must add your Google email to GOOGLE_ALLOWED_EMAILS or open registration.");
+        }
+        if (!USERNAME_RE.test(email) || email.length > 64) {
+          return htmlResp(400, "Google sign-in failed", "This Google email cannot be used as a sync username.");
+        }
+        userId = crypto.randomUUID(); username = email;
+        const unusable = await hashPassword(toBase64Url(crypto.getRandomValues(new Uint8Array(32))));
+        this.sql.exec("INSERT INTO users (id, username, password_hash, created_at_ms, google_sub) VALUES (?, ?, ?, ?, ?)", userId, username, unusable, Date.now(), sub);
+      }
+      const session = await this.createDeviceSession(userId, state.deviceName, state.platform, state.deviceId);
+      const pollHash = await sha256HexText(String(state.poll));
+      this.sql.exec("DELETE FROM google_polls WHERE expires_at_ms < ?", Date.now());
+      this.sql.exec(
+        "INSERT OR REPLACE INTO google_polls (poll_hash, payload, expires_at_ms) VALUES (?, ?, ?)",
+        pollHash,
+        JSON.stringify({ userId, username, deviceId: session.deviceId, accessToken: session.token }),
+        Date.now() + 10 * 60_000
+      );
+      return htmlResp(200, "Signed in with Google", `Welcome, ${username}. Go back to codEEnum Multi Muse — it will finish signing in automatically. You can close this tab.`);
+    }
+
+    if (path === "/auth/google/poll" && method === "GET") {
+      const poll = (url.searchParams.get("poll") || "").trim();
+      if (!POLL_ID_RE.test(poll)) return jsonError(400, "invalid_poll", "Invalid poll id");
+      const pollHash = await sha256HexText(poll);
+      const rows = this.sql.exec("SELECT payload, expires_at_ms FROM google_polls WHERE poll_hash = ?", pollHash).toArray();
+      if (rows.length === 0 || Number(rows[0].expires_at_ms) < Date.now()) {
+        if (rows.length) this.sql.exec("DELETE FROM google_polls WHERE poll_hash = ?", pollHash);
+        return jsonResp(202, { pending: true });
+      }
+      this.sql.exec("DELETE FROM google_polls WHERE poll_hash = ?", pollHash);
+      return jsonResp(200, JSON.parse(String(rows[0].payload)));
     }
 
     if (path === "/v1/auth/register" && method === "POST") {

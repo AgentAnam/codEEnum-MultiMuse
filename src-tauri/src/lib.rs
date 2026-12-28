@@ -2837,6 +2837,26 @@ async fn account_auth(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn account_google_session(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  server_url: String,
+  user_id: String,
+  username: String,
+  device_id: String,
+  access_token: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("Only the account manager can sign in with Google".to_string());
+  }
+  mgr
+    .account_google_session(&app, server_url, user_id, username, device_id, access_token)
+    .await
+}
+
+#[tauri::command]
 async fn account_change_password(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -4730,6 +4750,7 @@ pub fn run() {
       self_hosted_sync_logout,
       self_hosted_sync_pull_events_now,
       account_auth,
+      account_google_session,
       account_change_password,
       account_send_password_reset_code,
       account_confirm_password_reset,

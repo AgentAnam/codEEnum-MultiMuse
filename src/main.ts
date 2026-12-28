@@ -16254,8 +16254,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             </div>
             ${isReset ? "" : `
             <div class="account-google-row">
-              <button class="btn" type="button" disabled title="Google sign-in needs server OAuth configuration">Continue with Google</button>
-              <div class="modal-hint">Google sign-in is not configured yet. It needs a Google OAuth client ID and server callback setup (see .env.example: GOOGLE_OAUTH_CLIENT_ID). Use username/password for now — no fake sign-in.</div>
+              <button id="account-google-btn" class="btn" type="button" ${anyBusy || !(state.officialServerUrl?.trim() || aModal.serverUrl.trim()) ? "disabled" : ""} title="Sign in with Google via the sync server">Continue with Google</button>
+              <div class="modal-hint">${state.officialServerUrl?.trim() || aModal.serverUrl.trim() ? "Opens Google in your browser via the sync server, then signs you in here automatically." : "Enter a sync server URL below to enable Google sign-in."}</div>
             </div>`}
             <div class="account-form-grid">
               ${
@@ -26451,6 +26451,79 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       }
     };
 
+
+    const googleSignIn = async () => {
+      const cur = modal;
+      if (cur.kind !== "account" || cur.busy) return;
+      const hasOfficial = Boolean(snapshot?.officialServerUrl?.trim());
+      const targetUrl = (
+        !hasOfficial || cur.showAdvancedServer
+          ? cur.serverUrl.trim()
+          : snapshot?.officialServerUrl?.trim() || ""
+      ).replace(/\/+$/, "");
+      if (!targetUrl) {
+        cur.error = "Enter a sync server URL first, for example https://sync.codeenum.com";
+        render();
+        return;
+      }
+      const pollBytes = new Uint8Array(24);
+      crypto.getRandomValues(pollBytes);
+      const poll = Array.from(pollBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      const opSeq = ++accountAuthOpSeq;
+      cur.busy = true;
+      cur.error = undefined;
+      cur.hint = "Opening Google in your browser. Finish sign-in there, then come back here.";
+      render();
+      try {
+        const startUrl = `${targetUrl}/auth/google/start?poll=${poll}&deviceName=${encodeURIComponent("codEEnum Multi Muse")}&platform=${encodeURIComponent(navigator.platform || "unknown")}`;
+        await invoke("open_external_url", { url: startUrl });
+        for (let attempt = 0; attempt < 150; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          if (opSeq !== accountAuthOpSeq || modal !== cur) return;
+          let res: Response;
+          try {
+            res = await fetch(`${targetUrl}/auth/google/poll?poll=${poll}`);
+          } catch {
+            continue;
+          }
+          if (res.status === 202) continue;
+          if (!res.ok) throw new Error(`Sync server error (${res.status}). Check the server URL and Google setup.`);
+          const data = (await res.json()) as {
+            userId?: string;
+            username?: string;
+            deviceId?: string;
+            accessToken?: string;
+          };
+          if (!data.userId || !data.username || !data.accessToken) {
+            throw new Error("Google sign-in session was incomplete.");
+          }
+          snapshot = await invoke<ManagerSnapshot>("account_google_session", {
+            serverUrl: targetUrl,
+            userId: data.userId,
+            username: data.username,
+            deviceId: data.deviceId || "",
+            accessToken: data.accessToken,
+          });
+          if (opSeq !== accountAuthOpSeq) return;
+          syncViewModeFromSnapshot(snapshot);
+          await syncProLicenseStatus(true);
+          if (modal === cur) {
+            cur.hint = `Signed in with Google as ${data.username}`;
+            cur.busy = false;
+            await refreshAccountDevicesInModal(cur);
+          }
+          return;
+        }
+        throw new Error("Google sign-in timed out. Try again.");
+      } catch (err) {
+        if (modal === cur) {
+          cur.busy = false;
+          cur.error = String(err);
+          render();
+        }
+      }
+    };
+
     const switchAccountTab = (tab: "login" | "register" | "reset") => {
       if (modal.kind !== "account" || modal.busy) return;
       modal.authTab = tab;
@@ -26813,6 +26886,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
     document.querySelector("#account-auth-submit-btn")?.addEventListener("click", () => {
       void submitAccountAuth();
+    });
+
+    document.querySelector("#account-google-btn")?.addEventListener("click", () => {
+      void googleSignIn();
     });
 
     document.querySelector("#account-open-my-wins-btn")?.addEventListener("click", () => {

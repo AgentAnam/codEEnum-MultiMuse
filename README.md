@@ -2,7 +2,7 @@
 
 Your information, without limits. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
 
-> Status: beta 1.0.0-beta.6 (2026-12-28). English UI. GitHub Release v1.0.0-beta.6 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
+> Status: beta 1.0.0-beta.7 (2026-12-28). English UI. GitHub Release v1.0.0-beta.7 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
 
 ## Features
 
@@ -14,7 +14,7 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 - **Providers** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
 - **Contacts / Proxies / Global Notebook / Thanks** — open them from the CE Hub Quick Actions row (Contacts, Proxies, Global Notebook); Notes also opens from Compare → Save to Notes, and the Thanks list opens from the top-bar Special Thanks (♥) button.
 - **Pin / always on top** — pin a conversation, account or group chat (Pin button on its row/menu) to keep it at the top of the chat/account list; pinned items always stay above unpinned ones regardless of sort order. This pins items inside the app list — there is no operating-system always-on-top window mode.
-- **Google sign-in (account)**: shown in the account sign-in/register dialog but **disabled until configured** — real Google sign-in needs a Google OAuth client ID and a sync-server callback (see `.env.example`). Username/password sign-in works now; Google is not faked.
+- **Google sign-in (account)**: **Continue with Google** opens Google in your browser via the free Cloudflare Worker sync server at `https://sync.codeenum.com` (source: `sync-server-cf/`), then signs you in automatically. It works once the owner sets the Google OAuth secrets on the Worker (see `sync-server-cf/README.md`); until then the server honestly reports not configured. Username/password sign-in also works.
 - Isolated account sessions, English-only UI, codEEnum branding with a transparent, reasonably bigger taskbar/desktop/Android icon and transparent in-app logo.
 
 ## Core flows
@@ -32,11 +32,11 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 
 ## Install
 
-1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.6](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.6)
-   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.6/codEEnum-MultiMuse-windows-x64-setup.exe)
-   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.6/codEEnum-MultiMuse-android-arm64-debug.apk)
+1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.7](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.7)
+   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.7/codEEnum-MultiMuse-windows-x64-setup.exe)
+   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.7/codEEnum-MultiMuse-android-arm64-debug.apk)
 2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
-   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0-beta.6.
+   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0-beta.7.
 3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Updates
