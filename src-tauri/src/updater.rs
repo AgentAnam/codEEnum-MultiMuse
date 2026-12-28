@@ -8,8 +8,8 @@ use url::Url;
 
 const LATEST_MANIFEST_URL: &str =
   "https://github.com/AgentAnam/codEEnum-MultiMuse/releases/latest/download/latest.json";
-const GITHUB_LATEST_API_URL: &str =
-  "https://api.github.com/repos/AgentAnam/codEEnum-MultiMuse/releases/latest";
+const GITHUB_RELEASES_API_URL: &str =
+  "https://api.github.com/repos/AgentAnam/codEEnum-MultiMuse/releases?per_page=20";
 const RELEASES_PAGE_URL: &str =
   "https://github.com/AgentAnam/codEEnum-MultiMuse/releases";
 const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
@@ -42,17 +42,6 @@ fn server_thanks_url() -> Option<String> {
   } else {
     None
   }
-}
-
-fn is_allowed_server_host(host: &str) -> bool {
-  let clean = RAW_SERVER_URL.trim();
-  if clean.is_empty() {
-    return false;
-  }
-  Url::parse(clean)
-    .ok()
-    .and_then(|u| u.host_str().map(|h| h.eq_ignore_ascii_case(host)))
-    .unwrap_or(false)
 }
 
 static UPDATE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
@@ -164,6 +153,10 @@ struct LatestPlatformAsset {
 struct GithubRelease {
   tag_name: String,
   #[serde(default)]
+  draft: bool,
+  #[serde(default)]
+  prerelease: bool,
+  #[serde(default)]
   body: Option<String>,
   #[serde(default)]
   published_at: Option<String>,
@@ -190,20 +183,25 @@ fn clean_version(raw: &str) -> &str {
 struct ParsedVersion {
   nums: Vec<u64>,
   is_prerelease: bool,
+  prerelease: Vec<String>,
 }
 
 fn parse_version(raw: &str) -> ParsedVersion {
   let no_prefix = clean_version(raw);
   let no_build = no_prefix.split('+').next().unwrap_or(no_prefix);
-  let (core, is_prerelease) = match no_build.split_once('-') {
-    Some((c, pre)) => (c, !pre.trim().is_empty()),
-    None => (no_build, false),
+  let (core, is_prerelease, prerelease) = match no_build.split_once('-') {
+    Some((c, pre)) => (
+      c,
+      !pre.trim().is_empty(),
+      pre.split('.').map(|s| s.trim().to_ascii_lowercase()).collect(),
+    ),
+    None => (no_build, false, Vec::new()),
   };
   let nums = core
     .split('.')
     .map(|seg| seg.trim().parse::<u64>().unwrap_or(0))
     .collect();
-  ParsedVersion { nums, is_prerelease }
+  ParsedVersion { nums, is_prerelease, prerelease }
 }
 
 fn is_newer_version(current: &str, latest: &str) -> bool {
@@ -217,25 +215,49 @@ fn is_newer_version(current: &str, latest: &str) -> bool {
       return lv > cv;
     }
   }
-  c.is_prerelease && !l.is_prerelease
-}
-
-fn is_allowed_github_host(host: &str) -> bool {
-  let lower = host.to_ascii_lowercase();
-  lower == "github.com"
-    || lower.ends_with(".github.com")
-    || lower == "githubusercontent.com"
-    || lower.ends_with(".githubusercontent.com")
-}
-
-fn validate_download_url(raw: &str) -> Result<Url, String> {
-  let parsed = Url::parse(raw.trim()).map_err(|_| "无效的更新包下载地址".to_string())?;
-  if parsed.scheme() != "https" && !is_allowed_http_loopback(&parsed) {
-    return Err("仅允许通过 HTTPS 下载更新包".to_string());
+  if c.is_prerelease && !l.is_prerelease {
+    return true;
   }
-  let host = parsed.host_str().ok_or_else(|| "更新地址缺少主机名".to_string())?;
-  if !is_allowed_github_host(host) && !is_allowed_server_host(host) {
-    return Err(format!("不支持的更新源主机: {host}"));
+  if !c.is_prerelease || !l.is_prerelease {
+    return false;
+  }
+  // Both prereleases (e.g. 1.0.0-beta.5 -> 1.0.0-beta.6): compare segments,
+  // numeric segments numerically.
+  let max_pre = c.prerelease.len().max(l.prerelease.len());
+  for i in 0..max_pre {
+    let cs = c.prerelease.get(i).map(String::as_str).unwrap_or("");
+    let ls = l.prerelease.get(i).map(String::as_str).unwrap_or("");
+    if cs == ls {
+      continue;
+    }
+    return match (cs.parse::<u64>(), ls.parse::<u64>()) {
+      (Ok(cv), Ok(lv)) => lv > cv,
+      _ => ls > cs,
+    };
+  }
+  false
+}
+
+/// Update downloads are accepted only from this repository's GitHub
+/// Releases. Any other host, owner, repository or path is rejected,
+/// including other GitHub repositories and configured server hosts.
+fn validate_download_url(raw: &str) -> Result<Url, String> {
+  let parsed = Url::parse(raw.trim()).map_err(|_| "Invalid update download URL".to_string())?;
+  if parsed.scheme() != "https" {
+    return Err("Update downloads are only allowed over HTTPS".to_string());
+  }
+  let host = parsed
+    .host_str()
+    .ok_or_else(|| "Update URL is missing a host".to_string())?;
+  if !host.eq_ignore_ascii_case("github.com")
+    || !parsed
+      .path()
+      .starts_with("/AgentAnam/codEEnum-MultiMuse/releases/download/")
+  {
+    return Err(
+      "Update downloads are only allowed from AgentAnam/codEEnum-MultiMuse GitHub Releases"
+        .to_string(),
+    );
   }
   Ok(parsed)
 }
@@ -526,7 +548,7 @@ fn manifest_to_update_result(
     has_update,
     release_notes: manifest.notes,
     pub_date: manifest.pub_date,
-    download_url: asset.map(|a| a.url.clone()),
+    download_url: asset.and_then(|a| validate_download_url(&a.url).ok().map(|u| u.to_string())),
     sha256: asset.and_then(|a| extract_sha256_digest(a.sha256.as_deref())),
     filename: asset.and_then(|a| a.filename.clone()),
     size: asset.and_then(|a| a.size),
@@ -589,7 +611,7 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
 
   let (status, body) = fetch_text_with_status(
     app,
-    GITHUB_LATEST_API_URL,
+    GITHUB_RELEASES_API_URL,
     &user_agent,
     Some("application/vnd.github+json"),
   )
@@ -600,7 +622,7 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
       current_version: current_version.clone(),
       latest_version: current_version,
       has_update: false,
-      release_notes: "当前仓库尚未发布任何 GitHub Release 版本。".to_string(),
+      release_notes: "No GitHub Release has been published for this repository yet.".to_string(),
       pub_date: None,
       download_url: None,
       sha256: None,
@@ -624,11 +646,56 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
   }
 
   if !(200..=299).contains(&status) {
-    return Err(format!("检查更新失败（GitHub API HTTP {status}）"));
+    return Err(format!("Update check failed (GitHub API HTTP {status})"));
   }
 
-  let release: GithubRelease =
-    serde_json::from_str(&body).map_err(|e| format!("解析更新信息失败: {e}"))?;
+  // Prerelease-aware: /releases/latest skips prereleases, so beta builds
+  // would never see newer betas. List releases instead; prerelease builds
+  // consider prereleases, stable builds only stable releases.
+  let releases: Vec<GithubRelease> =
+    serde_json::from_str(&body).map_err(|e| format!("Failed to parse update information: {e}"))?;
+  let current_is_prerelease = parse_version(&current_version).is_prerelease;
+  let release = releases
+    .into_iter()
+    .filter(|r| !r.draft && (current_is_prerelease || !r.prerelease))
+    .max_by(|a, b| {
+      let av = clean_version(&a.tag_name);
+      let bv = clean_version(&b.tag_name);
+      if is_newer_version(av, bv) {
+        std::cmp::Ordering::Less
+      } else if is_newer_version(bv, av) {
+        std::cmp::Ordering::Greater
+      } else {
+        std::cmp::Ordering::Equal
+      }
+    });
+  let Some(release) = release else {
+    let res = UpdateCheckResult {
+      current_version: current_version.clone(),
+      latest_version: current_version,
+      has_update: false,
+      release_notes: "No GitHub Release has been published for this repository yet.".to_string(),
+      pub_date: None,
+      download_url: None,
+      sha256: None,
+      filename: None,
+      size: None,
+      release_page_url: RELEASES_PAGE_URL.to_string(),
+      min_supported_version: None,
+      min_version_enforce_at_ms: None,
+      min_version_notice: None,
+      force_update_required: false,
+      grace_update_required: false,
+      hot_update_available: false,
+      hot_update_version: None,
+      hot_update_notes: None,
+      hot_update_changed_files: 0,
+      hot_update_total_files: 0,
+      hot_update_changed_bytes: 0,
+      active_hot_version: None,
+    };
+    return Ok(enrich_update_result(app, &user_agent, res).await);
+  };
   let latest_version = clean_version(&release.tag_name).to_string();
   let has_update = is_newer_version(&current_version, &latest_version);
   let asset = select_github_asset(&release.assets, platform_key);
@@ -643,7 +710,7 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
     has_update,
     release_notes: release.body.unwrap_or_default(),
     pub_date: release.published_at,
-    download_url: asset.map(|a| a.browser_download_url.clone()),
+    download_url: asset.and_then(|a| validate_download_url(&a.browser_download_url).ok().map(|u| u.to_string())),
     sha256: asset.and_then(|a| extract_sha256_digest(a.digest.as_deref())),
     filename: asset.map(|a| a.name.clone()),
     size: asset.map(|a| a.size),

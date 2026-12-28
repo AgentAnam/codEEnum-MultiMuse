@@ -2400,19 +2400,19 @@ function isUnsupportedProviderId(
 
 const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
   {
-    name: "极致简洁中文",
-    description: "约束各成员直接给结论和关键点，禁止寒暄和铺垫。",
-    content: "统一使用简体中文回复；直接给结论、关键依据和可执行方案，禁止客套和冗余铺垫。",
+    name: "Concise answers",
+    description: "Members give the conclusion and key points directly, with no small talk or filler.",
+    content: "Reply in English. Give the conclusion, key evidence and an actionable plan directly; no pleasantries or redundant filler.",
   },
   {
-    name: "架构与风险评审",
-    description: "从稳定性、边界情况、安全性和性能四个维度输出意见。",
-    content: "分析技术方案时优先检查边界情况、并发竞争、权限安全与资源占用，明确指出取舍与潜在风险。",
+    name: "Architecture and risk review",
+    description: "Review stability, edge cases, security and performance.",
+    content: "When analysing a technical plan, check edge cases, concurrency races, permissions/security and resource use first, and state trade-offs and risks clearly.",
   },
   {
-    name: "交叉事实核查",
-    description: "要求先指出前序发言或前提中的漏洞，再补充新结论。",
-    content: "若共享上下文或前序成员发言存在矛盾、假设漏洞或遗漏，请先指出修正，再给出补充判断。",
+    name: "Cross-check facts",
+    description: "Point out flaws in earlier messages or assumptions before adding a new conclusion.",
+    content: "If the shared context or an earlier member message contains contradictions, faulty assumptions or omissions, point out the correction first, then add your judgement.",
   },
 ];
 
@@ -2429,8 +2429,8 @@ const BRAIN_MODEL_PRESETS: Array<{
 }> = [
   {
     presetId: "magpie",
-    label: "Magpie 本地",
-    name: "内置大脑",
+    label: "Magpie (local)",
+    name: "Built-in brain",
     baseUrl: "http://127.0.0.1:3425/v1",
     model: "claude-sonnet-4",
     supportsVision: true,
@@ -2438,7 +2438,7 @@ const BRAIN_MODEL_PRESETS: Array<{
   {
     presetId: "openai",
     label: "OpenAI",
-    name: "内置大脑",
+    name: "Built-in brain",
     baseUrl: "https://api.openai.com/v1",
     model: "gpt-4o",
     supportsVision: true,
@@ -2446,15 +2446,15 @@ const BRAIN_MODEL_PRESETS: Array<{
   {
     presetId: "openrouter",
     label: "OpenRouter",
-    name: "内置大脑",
+    name: "Built-in brain",
     baseUrl: "https://openrouter.ai/api/v1",
     model: "anthropic/claude-sonnet-4",
     supportsVision: true,
   },
   {
     presetId: "gemini",
-    label: "Gemini 兼容",
-    name: "内置大脑",
+    label: "Gemini (compatible)",
+    name: "Built-in brain",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     model: "gemini-2.5-pro",
     supportsVision: true,
@@ -2462,15 +2462,15 @@ const BRAIN_MODEL_PRESETS: Array<{
   {
     presetId: "deepseek",
     label: "DeepSeek",
-    name: "内置大脑",
+    name: "Built-in brain",
     baseUrl: "https://api.deepseek.com/v1",
     model: "deepseek-chat",
     supportsVision: false,
   },
   {
     presetId: "ollama",
-    label: "Ollama 本地",
-    name: "内置大脑",
+    label: "Ollama (local)",
+    name: "Built-in brain",
     baseUrl: "http://127.0.0.1:11434/v1",
     model: "qwen2.5vl:7b",
     supportsVision: true,
@@ -2523,7 +2523,7 @@ const EXTERNAL_AGENT_PRESETS: Array<{
   },
   {
     presetId: "gemini",
-    label: "Gemini 兼容",
+    label: "Gemini (compatible)",
     kind: "openai_api",
     name: "Gemini-2.5-Pro",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -2534,7 +2534,7 @@ const EXTERNAL_AGENT_PRESETS: Array<{
   },
   {
     presetId: "ollama",
-    label: "Ollama 本地",
+    label: "Ollama (local)",
     kind: "openai_api",
     name: "Ollama-Qwen",
     baseUrl: "http://127.0.0.1:11434/v1",

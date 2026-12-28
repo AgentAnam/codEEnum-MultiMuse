@@ -91,3 +91,23 @@ jobs:
           name: codEEnum-MultiMuse-android-arm64
           path: ${{ runner.temp }}/codEEnum-MultiMuse-android-arm64-debug.apk
           if-no-files-found: error
+  manifest:
+    name: latest.json updater manifest
+    needs: [windows, android]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: codEEnum-MultiMuse-windows-x64, path: dist}
+      - uses: actions/download-artifact@v4
+        with: {name: codEEnum-MultiMuse-android-arm64, path: dist}
+      - name: Generate latest.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          node scripts/make-latest-json.mjs "$version" dist/codEEnum-MultiMuse-windows-x64-setup.exe dist/codEEnum-MultiMuse-android-arm64-debug.apk dist/latest.json
+          cat dist/latest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codEEnum-MultiMuse-latest-json
+          path: dist/latest.json
+          if-no-files-found: error

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.6 — 2026-12-28
+
+- Updater is prerelease-aware: beta builds now find newer beta prereleases via the GitHub releases list (the old `/releases/latest` check skipped prereleases), prerelease versions compare correctly (beta.5 → beta.6), and each release publishes a `latest.json` manifest asset (generated in CI by `scripts/make-latest-json.mjs`) with per-platform URL/SHA-256/size. Manual beta update steps are documented in the README.
+- Update download validation tightened: downloads are accepted only from `AgentAnam/codEEnum-MultiMuse` GitHub Releases over HTTPS; other GitHub repositories/hosts and server hosts are rejected.
+- English sweep: group shared-skill presets (name, description and injected content) and built-in brain preset labels are English.
+- Docs: README documents where Contacts/Proxies/Global Notebook/Thanks live and how Pin/always-on-top works (list pinning; no OS always-on-top window mode); NOTICE carries the 2026 copyright year; PRIVACY no longer pins a stale beta version.
+- Published as a GitHub prerelease (beta) with Windows exe, Android APK and latest.json assets and SHA-256 hashes in the release notes.
+
 ## 1.0.0-beta.5 — 2026-12-28
 
 - Accent: default blue accent/primary replaced with codEEnum orange (light and dark themes, saved old-blue accent migrates to orange; other accent presets remain selectable with English labels).
