@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.5 — 2026-12-28
+
+- Accent: default blue accent/primary replaced with codEEnum orange (light and dark themes, saved old-blue accent migrates to orange; other accent presets remain selectable with English labels).
+- Sponsors removed/hidden: no sponsor banner, sidebar zone, topbar/mobile sponsor entry, inline proxy sponsor strip, or sponsor list is shown.
+- README: tagline grammar fixed ("Your information, without limits.") and the Providers heading no longer carries an old beta label.
+- Published as a GitHub prerelease (beta) with Windows exe + Android APK assets and SHA-256 hashes in the release notes.
+
 ## 1.0.0-beta.4 — 2026-12-27
 
 - English sweep: Broadcast prompt templates (/sum, /tr, /code, /polish) and their prompt text are now English, including untouched built-in templates saved by earlier versions (custom templates unchanged). Extension, permission descriptions and sync-server config comments are English; README/docs have no Chinese. Internal storage keys/protocol names and LICENSE/NOTICE attribution are unchanged.

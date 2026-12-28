@@ -1,8 +1,8 @@
 # codEEnum Multi Muse
 
-Infinite your information. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
+Your information, without limits. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
 
-> Status: beta 1.0.0-beta.4 (2026-12-27). English UI. GitHub Release v1.0.0-beta.4 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
+> Status: beta 1.0.0-beta.5 (2026-12-28). English UI. GitHub Release v1.0.0-beta.5 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
 
 ## Features
 
@@ -11,7 +11,7 @@ Infinite your information. Manage multiple Muse accounts in isolated sessions �
 - **Broadcast** — send one prompt to all, or selected, signed-in accounts, with target chips, saved + built-in prompt templates, recent-broadcast history with Reuse, progress and errors.
 - **Compare** — select 2+ signed-in accounts, send one prompt in parallel, and view replies side by side with status, Refresh, copy reply and Save to Notes. Providers that do not populate direct-chat records may stay on "waiting" even after answering in their webview.
 - **Privacy PIN** — optional app-open lock, 4–12 digits, Argon2id-hashed (PIN itself never stored), 5 failed attempts = 60-second lockout. Change/remove requires the current PIN. The PIN is an app-open gate only — it does **not** encrypt stored account/session data on disk. **If you forget the PIN there is no recovery** — you must delete the app data file `privacy-pin.json` in the app data folder, which also removes the lock; keep a note of your PIN somewhere safe.
-- **Providers (beta.3)** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
+- **Providers** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
 - Contacts, Proxies, Global Notebook/Notes, and a Thanks FAQ.
 - **Google sign-in (account)**: shown in the account sign-in/register dialog but **disabled until configured** — real Google sign-in needs a Google OAuth client ID and a sync-server callback (see `.env.example`). Username/password sign-in works now; Google is not faked.
 - Isolated account sessions, English-only UI, codEEnum branding with a transparent, reasonably bigger taskbar/desktop/Android icon and transparent in-app logo.
@@ -31,11 +31,11 @@ Infinite your information. Manage multiple Muse accounts in isolated sessions �
 
 ## Install
 
-1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.4](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.4)
-   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.4/codEEnum-MultiMuse-windows-x64-setup.exe)
-   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.4/codEEnum-MultiMuse-android-arm64-debug.apk)
+1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.5](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.5)
+   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.5/codEEnum-MultiMuse-windows-x64-setup.exe)
+   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.5/codEEnum-MultiMuse-android-arm64-debug.apk)
 2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
-   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0-beta.4.
+   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0-beta.5.
 3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Build
