@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 — 2026-12-29
+
+- Final release after beta.9 testing (beta.8 and beta.9 tested OK, no visual issues found).
+- English UI, CE Hub/Categories/Broadcast/Compare, Privacy PIN, selectable providers including Gemini, sponsors hard-disabled, Google sign-in via the free Cloudflare Worker sync server at `sync.codeenum.com`.
+- Published as a GitHub release (not a prerelease) with Windows exe, Android APK and latest.json assets and SHA-256 hashes in the release notes. The Android APK is debug-signed.
+
 ## 1.0.0-beta.9 — 2026-12-29
 
 - Updater: prerelease builds no longer try the dead `/releases/latest/download/latest.json` manifest first; they go straight to the prerelease-aware GitHub releases list.

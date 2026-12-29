@@ -2,7 +2,7 @@
 
 Your information, without limits. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
 
-> Status: beta 1.0.0-beta.9 (2026-12-29). English UI. GitHub Release v1.0.0-beta.9 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
+> Status: final 1.0.0 (2026-12-29). English UI. GitHub Release v1.0.0 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
 
 ## Features
 
@@ -28,22 +28,22 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 ## Requirements
 
 - **Windows:** Windows x64. Installer: `codEEnum-MultiMuse-windows-x64-setup.exe` (NSIS).
-- **Android:** arm64 (arm64-v8a) device, Android 7.0+ (minSdk 24). APK: `codEEnum-MultiMuse-android-arm64-debug.apk` — this is a **debug-signed** beta APK; Android may warn about installing from an unknown source.
+- **Android:** arm64 (arm64-v8a) device, Android 7.0+ (minSdk 24). APK: `codEEnum-MultiMuse-android-arm64-debug.apk` — this is a **debug-signed** APK; Android may warn about installing from an unknown source.
 
 ## Install
 
-1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.9](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.9)
-   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.9/codEEnum-MultiMuse-windows-x64-setup.exe)
-   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.9/codEEnum-MultiMuse-android-arm64-debug.apk)
+1. Download from the published release: [codEEnum Multi Muse 1.0.0](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0)
+   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0/codEEnum-MultiMuse-windows-x64-setup.exe)
+   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0/codEEnum-MultiMuse-android-arm64-debug.apk)
 2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
-   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0-beta.9.
+   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0.
 3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Updates
 
 - In-app update check is prerelease-aware: beta builds see newer beta prereleases (not only stable releases), and each release publishes a `latest.json` updater manifest asset with per-platform download URL, SHA-256 and size.
 - Update downloads are accepted **only** from `AgentAnam/codEEnum-MultiMuse` GitHub Releases; any other host or repository is rejected.
-- Manual beta update (required once from beta.5 and earlier; beta.6+ should see newer betas in-app): download the newest prerelease exe/APK from https://github.com/AgentAnam/codEEnum-MultiMuse/releases , verify its SHA-256 against the release notes, and install over the existing app.
+- Manual update (required once from beta.5 and earlier; beta.6+ should see newer releases in-app): download the newest exe/APK from https://github.com/AgentAnam/codEEnum-MultiMuse/releases , verify its SHA-256 against the release notes, and install over the existing app.
 
 ## Build
 
