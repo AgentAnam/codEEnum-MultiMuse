@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 — 2026-12-29
+
+- Sponsors hard-disabled end-to-end: the frontend no longer invokes `get_sponsors`, and the backend sponsor fetch returns the empty disabled payload without resolving a server URL, touching the network, or reading/writing the sponsor cache — in every configuration. (In 1.0.0 the payload was discarded and never rendered, but the fetch itself was still reachable when a sync server was configured.)
+- Published as a GitHub release (not a prerelease) with Windows exe, Android APK and latest.json assets and SHA-256 hashes in the release notes. The Android APK is debug-signed.
+
 ## 1.0.0 — 2026-12-29
 
 - Final release after beta.9 testing (beta.8 and beta.9 tested OK, no visual issues found).

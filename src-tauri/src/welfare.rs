@@ -779,185 +779,16 @@ fn sanitize_sponsors(val: &Value, version: i64, updated_at_ms: i64) -> SponsorsP
   }
 }
 
+/// codEEnum: sponsors are hard-disabled end-to-end. This never resolves a
+/// server URL, never touches the network, never reads or writes the sponsor
+/// cache, and always returns the empty disabled payload — regardless of
+/// official/self-hosted server configuration or login state.
 pub async fn fetch_sponsors(
-  fallback_url: Option<&str>,
-  token: Option<&str>,
-  force: bool,
+  _fallback_url: Option<&str>,
+  _token: Option<&str>,
+  _force: bool,
 ) -> SponsorsPayload {
-  let Some((base_url, is_official)) = resolve_welfare_base_url(fallback_url) else {
-    return SponsorsPayload::disabled();
-  };
-
-  let clean_token = resolve_same_origin_token(fallback_url, token, &base_url);
-  let cache_key = format!(
-    "{}|{}|{}",
-    base_url,
-    token_fingerprint(clean_token),
-    accept_language_header()
-  );
-  let start_gen = SPONSORS_CACHE_GEN.load(Ordering::SeqCst);
-
-  let cache_lock = SPONSORS_CACHE
-    .get_or_init(|| async { Mutex::new(None) })
-    .await;
-
-  let (prev_etag, prev_has_missing_images, prev_images) = {
-    let guard = cache_lock.lock().await;
-    if let Some(ref entry) = *guard {
-      if entry.cache_key == cache_key {
-        if !force && !entry.has_missing_images && entry.fetched_at.elapsed() < SPONSORS_SOFT_TTL {
-          return filter_active_sponsors(entry.payload.clone());
-        }
-        (
-          Some(entry.etag.clone()),
-          entry.has_missing_images,
-          entry.inlined_images.clone(),
-        )
-      } else {
-        (None, false, std::collections::HashMap::new())
-      }
-    } else {
-      (None, false, std::collections::HashMap::new())
-    }
-  };
-
-  let Ok(client) = shared_http_client() else {
-    return fallback_cached_sponsors(cache_lock, &cache_key, start_gen).await;
-  };
-  let url = format!("{base_url}/v1/sponsors/latest");
-  let mut req = client
-    .get(&url)
-    .timeout(Duration::from_secs(6))
-    .header("Accept-Language", accept_language_header());
-  if let Some(tok) = clean_token {
-    req = req.bearer_auth(tok);
-  }
-  if !force && !prev_has_missing_images {
-    if let Some(etag) = prev_etag.as_deref().filter(|s| !s.is_empty()) {
-      req = req.header(reqwest::header::IF_NONE_MATCH, etag);
-    }
-  }
-
-  let resp = match req.send().await {
-    Ok(r) => r,
-    Err(_) => return fallback_cached_sponsors(cache_lock, &cache_key, start_gen).await,
-  };
-
-  if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
-    let mut guard = cache_lock.lock().await;
-    if SPONSORS_CACHE_GEN.load(Ordering::SeqCst) == start_gen {
-      if let Some(ref mut entry) = *guard {
-        if entry.cache_key == cache_key {
-          let now = Instant::now();
-          entry.fetched_at = now;
-          entry.cached_at = now;
-          entry.payload = filter_active_sponsors(entry.payload.clone());
-          return entry.payload.clone();
-        }
-      }
-    }
-    return SponsorsPayload::disabled();
-  }
-
-  if !resp.status().is_success() {
-    return fallback_cached_sponsors(cache_lock, &cache_key, start_gen).await;
-  }
-
-  let etag = resp
-    .headers()
-    .get(reqwest::header::ETAG)
-    .and_then(|v| v.to_str().ok())
-    .unwrap_or("")
-    .to_string();
-
-  let Ok(body) = resp.json::<Value>().await else {
-    return fallback_cached_sponsors(cache_lock, &cache_key, start_gen).await;
-  };
-
-  let version = body.get("version").and_then(|v| v.as_i64()).unwrap_or(0);
-  let updated_at_ms = body.get("updatedAtMs").and_then(|v| v.as_i64()).unwrap_or(0);
-  let raw_payload = body.get("rawPayload").and_then(|v| v.as_str()).unwrap_or("");
-  let signature = body.get("signature").and_then(|v| v.as_str()).unwrap_or("");
-
-  let require_sig = is_official && !PRO_PUBLIC_KEY_B64.trim().is_empty();
-  let sponsors_val = if require_sig {
-    if version <= 0 || verify_sponsors_signature(version, raw_payload, signature).is_err() {
-      if version == 0
-        && body
-          .get("sponsors")
-          .and_then(|s| s.get("enabled"))
-          .and_then(|v| v.as_bool())
-          == Some(false)
-      {
-        let mut guard = cache_lock.lock().await;
-        if SPONSORS_CACHE_GEN.load(Ordering::SeqCst) == start_gen {
-          *guard = None;
-        }
-      }
-      return SponsorsPayload::disabled();
-    }
-    match serde_json::from_str::<Value>(raw_payload) {
-      Ok(v) => v,
-      Err(_) => return fallback_cached_sponsors(cache_lock, &cache_key, start_gen).await,
-    }
-  } else {
-    body.get("sponsors").cloned().unwrap_or_else(|| json!({}))
-  };
-
-  let mut payload = sanitize_sponsors(&sponsors_val, version, updated_at_ms);
-  let mut has_missing_images = false;
-  let mut inlined_cache: std::collections::HashMap<String, String> =
-    std::collections::HashMap::new();
-  for item in &mut payload.items {
-    let slots: [(&mut String, usize); 9] = [
-      (&mut item.logo_url, 512 * 1024),
-      (&mut item.logo_dark_url, 512 * 1024),
-      (&mut item.banner_url, 1024 * 1024),
-      (&mut item.poster_url, 1024 * 1024),
-      (&mut item.sidebar_image_url, 1024 * 1024),
-      (&mut item.mobile_banner_url, 1024 * 1024),
-      (&mut item.mobile_banner_en_url, 1024 * 1024),
-      (&mut item.desktop_banner_url, 1024 * 1024),
-      (&mut item.desktop_banner_en_url, 1024 * 1024),
-    ];
-    for (field, max_bytes) in slots {
-      if field.is_empty() || is_safe_data_image_url(field) {
-        continue;
-      }
-      if let Some(cached) = inlined_cache.get(field.as_str()) {
-        *field = cached.clone();
-      } else {
-        let orig = field.clone();
-        let res = inline_sponsor_image_if_remote(&orig, max_bytes).await;
-        let resolved = if res.is_empty() {
-          has_missing_images = true;
-          prev_images
-            .get(&orig)
-            .filter(|v| !v.is_empty())
-            .cloned()
-            .unwrap_or_default()
-        } else {
-          res
-        };
-        inlined_cache.insert(orig, resolved.clone());
-        *field = resolved;
-      }
-    }
-  }
-  let mut guard = cache_lock.lock().await;
-  if SPONSORS_CACHE_GEN.load(Ordering::SeqCst) == start_gen {
-    let now = Instant::now();
-    *guard = Some(SponsorsCacheEntry {
-      cache_key,
-      etag,
-      fetched_at: now,
-      cached_at: now,
-      has_missing_images,
-      inlined_images: inlined_cache,
-      payload: payload.clone(),
-    });
-  }
-  payload
+  SponsorsPayload::disabled()
 }
 
 pub async fn invalidate_sponsors_cache() {
@@ -1634,5 +1465,18 @@ mod tests {
     assert_eq!(item.display_mode, "modal");
     assert!(item.pinned);
     assert!(item.action_url.is_empty());
+  }
+
+  #[tokio::test]
+  async fn fetch_sponsors_is_hard_disabled() {
+    for (url, tok, force) in [
+      (None, None, false),
+      (Some("https://sync.codeenum.com"), Some("tok"), true),
+      (Some("https://example.com"), None, true),
+    ] {
+      let p = fetch_sponsors(url, tok, force).await;
+      assert!(!p.enabled);
+      assert!(p.items.is_empty());
+    }
   }
 }

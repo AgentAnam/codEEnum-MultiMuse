@@ -5393,8 +5393,8 @@ impl SessionManager {
   }
 
   pub async fn get_sponsors(&self, force: bool) -> crate::welfare::SponsorsPayload {
-    let (fallback_url, token) = self.resolve_optional_welfare_server_and_token().await;
-    crate::welfare::fetch_sponsors(fallback_url.as_deref(), token.as_deref(), force).await
+    // codEEnum: sponsors hard-disabled; do not resolve server/token at all.
+    crate::welfare::fetch_sponsors(None, None, force).await
   }
 
   pub async fn get_announcements(&self, force: bool) -> crate::welfare::AnnouncementsPayload {

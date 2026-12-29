@@ -2,7 +2,7 @@
 
 Your information, without limits. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
 
-> Status: final 1.0.0 (2026-12-29). English UI. GitHub Release v1.0.0 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
+> Status: 1.0.1 (2026-12-29). English UI. GitHub Release v1.0.1 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
 
 ## Features
 
@@ -32,11 +32,11 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 
 ## Install
 
-1. Download from the published release: [codEEnum Multi Muse 1.0.0](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0)
-   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0/codEEnum-MultiMuse-windows-x64-setup.exe)
-   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0/codEEnum-MultiMuse-android-arm64-debug.apk)
+1. Download from the published release: [codEEnum Multi Muse 1.0.1](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.1)
+   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.1/codEEnum-MultiMuse-windows-x64-setup.exe)
+   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.1/codEEnum-MultiMuse-android-arm64-debug.apk)
 2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
-   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0.
+   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.1.
 3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Updates
@@ -55,4 +55,4 @@ Sync bundles are encrypted with Argon2id key derivation + AES-256-GCM. Legacy PB
 
 ## Attribution
 
-Based on [ldjx7/multi-agent-account-manager](https://github.com/ldjx7/multi-agent-account-manager), Apache-2.0. See `LICENSE` and `NOTICE`. Upstream sponsor/community content was removed in this rebrand; no upstream update, announcement, sponsor, or community service is used.
+Based on [ldjx7/multi-agent-account-manager](https://github.com/ldjx7/multi-agent-account-manager), Apache-2.0. See `LICENSE` and `NOTICE`. Upstream sponsor/community content was removed in this rebrand; no upstream update or community service is used, and sponsor fetching is hard-disabled in code (no network, no cache).

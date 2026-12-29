@@ -28,4 +28,4 @@
 ## Updates, announcements, telemetry (this build)
 
 - Updates are checked only against codEEnum GitHub releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases (beta prereleases are published there; the current beta is the newest prerelease on that page). Update downloads are accepted only from that repository's releases.
-- No upstream announcement, sponsor, community, telemetry, or hot-update service is configured in this build: the compile-time server URL is empty in the GitHub Actions build, so those code paths have no server to contact. Telemetry also defaults to off.
+- Sponsors are hard-disabled in code: the app never fetches sponsor data, never stores a sponsor payload or cache, and never tracks sponsor impressions, regardless of sync-server configuration. No upstream community, telemetry, or hot-update service is used; telemetry defaults to off.

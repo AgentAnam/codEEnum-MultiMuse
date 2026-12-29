@@ -6154,7 +6154,7 @@ async function refreshWelfareData(force = false, silent = true): Promise<void> {
         .map((it) => `${it.id}:${it.updatedAtMs}`)
         .join(",");
       const [sp, annRes, lt, winsRes] = await Promise.all([
-        invoke<SponsorsPayload>("get_sponsors", { force }).catch(() => null),
+        Promise.resolve(null), // codEEnum: sponsors hard-disabled, get_sponsors is never invoked
         invoke<AnnouncementsPayload>("get_announcements", { force }).catch(() => null),
         invoke<LotteryCurrentPayload>("get_current_lottery", { force }).catch(() => null),
         loggedInAtStart
@@ -6162,7 +6162,7 @@ async function refreshWelfareData(force = false, silent = true): Promise<void> {
           : Promise.resolve(null),
       ]);
       if (seq !== welfareRefreshSeq) return;
-      void sp; (welfareState as { sponsors: SponsorsPayload | null }).sponsors = null; // beta.8: sponsor payload never stored/rendered
+      void sp; (welfareState as { sponsors: SponsorsPayload | null }).sponsors = null; // sponsors hard-disabled: payload never fetched, stored, or rendered
       if (annRes) welfareState.announcements = annRes;
       if (lt) {
         welfareState.lottery = lt;
