@@ -14,7 +14,7 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 - **Providers** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Gemini, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
 - **Contacts / Proxies / Global Notebook / Thanks** — open them from the CE Hub Quick Actions row (Contacts, Proxies, Global Notebook); Notes also opens from Compare → Save to Notes, and the Thanks list opens from the top-bar Special Thanks (♥) button.
 - **Pin / always on top** — pin a conversation, account or group chat (Pin button on its row/menu) to keep it at the top of the chat/account list; pinned items always stay above unpinned ones regardless of sort order. This pins items inside the app list — there is no operating-system always-on-top window mode.
-- **Google sign-in (account)**: **Continue with Google** opens Google in your browser via the free Cloudflare Worker sync server at `https://sync.codeenum.com` (source: `sync-server-cf/`), then signs you in automatically. It works once the owner sets the Google OAuth secrets on the Worker (see `sync-server-cf/README.md`); until then the server honestly reports not configured. Username/password sign-in also works.
+- **Google sign-in (account)**: **Continue with Google** opens Google in your browser via the free Cloudflare Worker sync server at `https://sync.codeenum.com` (source: `sync-server-cf/`), then signs you in automatically. Google sign-in is configured on `sync.codeenum.com` and has been tested working. Username/password sign-in also works.
 - Isolated account sessions, English-only UI, codEEnum branding with a transparent, reasonably bigger taskbar/desktop/Android icon and transparent in-app logo.
 
 ## Core flows
@@ -44,6 +44,10 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 - In-app update check is prerelease-aware: beta builds see newer beta prereleases (not only stable releases), and each release publishes a `latest.json` updater manifest asset with per-platform download URL, SHA-256 and size.
 - Update downloads are accepted **only** from `AgentAnam/codEEnum-MultiMuse` GitHub Releases; any other host or repository is rejected.
 - Manual update (required once from beta.5 and earlier; beta.6+ should see newer releases in-app): download the newest exe/APK from https://github.com/AgentAnam/codEEnum-MultiMuse/releases , verify its SHA-256 against the release notes, and install over the existing app.
+
+## Runtime testing note
+
+Beta.8 and beta.9 were tested OK with no visual issue found. Gemini and updater runtime behaviour on 1.0.1 has not been separately device-tested yet. The Android APK is debug-signed (see Requirements above).
 
 ## Build
 
