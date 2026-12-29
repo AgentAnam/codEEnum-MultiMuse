@@ -30,7 +30,21 @@ function localizeProviderShortName(prov: Pick<ProviderInfo, "shortName"> | null 
 
 function localizeAccountAlias(alias: string | null | undefined): string {
   const clean = (alias ?? "").trim();
-  return clean === "已登录账号" ? t("已登录账号") : (alias ?? "");
+  // Beta.8: auto-generated Chinese account names show in English.
+  // Names the user typed themselves are left unchanged.
+  const placeholders: Record<string, string> = {
+    "已登录账号": "Signed-in account",
+    "待登录账号": "Account waiting to sign in",
+    "默认账号": "Default account",
+    "未命名账号": "Unnamed account",
+    "通用账号": "General account",
+    "通用": "General",
+    "未命名": "Unnamed",
+  };
+  if (placeholders[clean]) return placeholders[clean];
+  const numbered = clean.match(/^(?:账号|账户)\s*(\d+)$/);
+  if (numbered) return `Account ${numbered[1]}`;
+  return alias ?? "";
 }
 
 function trackFeature(feature: string): void {
@@ -336,13 +350,13 @@ type AccountDraft = {
 };
 
 const TIMEZONE_PRESETS: Array<{ label: string; value: string }> = [
-  { label: "跟随系统", value: "" },
-  { label: "纽约", value: "America/New_York" },
-  { label: "洛杉矶", value: "America/Los_Angeles" },
-  { label: "伦敦", value: "Europe/London" },
-  { label: "东京", value: "Asia/Tokyo" },
-  { label: "新加坡", value: "Asia/Singapore" },
-  { label: "上海", value: "Asia/Shanghai" },
+  { label: "System default", value: "" },
+  { label: "New York", value: "America/New_York" },
+  { label: "Los Angeles", value: "America/Los_Angeles" },
+  { label: "London", value: "Europe/London" },
+  { label: "Tokyo", value: "Asia/Tokyo" },
+  { label: "Singapore", value: "Asia/Singapore" },
+  { label: "Shanghai", value: "Asia/Shanghai" },
   { label: "UTC", value: "UTC" },
 ];
 
@@ -509,7 +523,7 @@ function computeSameIpRiskMap(snapshot: ManagerSnapshot): Map<string, SameIpRisk
     if (level === "none") continue;
     for (const m of g.members) {
       const peers = g.members.filter((x) => x.key !== m.key).map((x) => x.alias);
-      const peerText = peers.slice(0, 6).join("、") + (peers.length > 6 ? ` 等` : "");
+      const peerText = peers.slice(0, 6).join(", ") + (peers.length > 6 ? " etc." : "");
       const kindText =
         g.kind === "system"
           ? t("共用系统网络/系统代理")
@@ -1203,7 +1217,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
             .replace(/\s+/g, " ")
             .trim();
           if (line) {
-            const part = `--- 第 ${pageNum} 页 ---\n${line}`;
+            const part = `--- Page ${pageNum} ---\n${line}`;
             chunks.push(part);
             totalLen += part.length;
             if (totalLen >= 50_000) break;
@@ -1213,7 +1227,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
         }
       }
       if (pdf.numPages > maxPages && chunks.length > 0) {
-        chunks.push(`...（PDF 共 ${pdf.numPages} 页，已提取前 ${maxPages} 页）`);
+        chunks.push(`...(PDF has ${pdf.numPages} pages; extracted the first ${maxPages})`);
       }
       return chunks.join("\n\n").slice(0, 50_000);
     } finally {
@@ -2381,7 +2395,7 @@ const PROVIDER_LOGOS: Record<string, ProviderLogoSpec> = {
   gemini: { src: "/logos/gemini.svg", fullBleed: true },
 };
 
-const UNSUPPORTED_BUILTIN_PROVIDER_IDS = new Set(["instinct", "gemini"]);
+const UNSUPPORTED_BUILTIN_PROVIDER_IDS = new Set(["instinct"]); // beta.8: Gemini selectable (parity)
 
 function isUnsupportedProvider(provider?: ProviderInfo | null): boolean {
   if (!provider) return false;
@@ -3195,10 +3209,10 @@ const DESKTOP_LIST_MAX_W = 400;
 const DESKTOP_LIST_COLLAPSE_THRESHOLD = 130;
 
 const REPLY_SOUND_PRESETS = [
-  { id: "crystal", label: "清脆琉璃", src: "/sounds/crystal.mp3" },
-  { id: "pop", label: "轻快气泡", src: "/sounds/pop.mp3" },
-  { id: "marimba", label: "温暖木琴", src: "/sounds/marimba.mp3" },
-  { id: "piano", label: "柔和钢琴", src: "/sounds/piano.mp3" },
+  { id: "crystal", label: "Crystal Glass", src: "/sounds/crystal.mp3" },
+  { id: "pop", label: "Light Bubble", src: "/sounds/pop.mp3" },
+  { id: "marimba", label: "Warm Marimba", src: "/sounds/marimba.mp3" },
+  { id: "piano", label: "Soft Piano", src: "/sounds/piano.mp3" },
 ] as const;
 
 function resolveReplySoundPreset(id?: string | null) {
@@ -4914,7 +4928,6 @@ async function openSpecialThanksModal(force = false): Promise<void> {
 }
 
 const WELFARE_SEEN_LOTTERY_KEY = "maam_welfare_seen_lottery_v1";
-const seenSponsorImpressions = new Set<string>();
 
 let topbarRefreshing = false;
 
@@ -5107,23 +5120,7 @@ async function openAnnouncementsModal(): Promise<void> {
 }
 
 function trackSponsorImpressions(items: SponsorItem[], slot: "welfare" | "proxy_pool" | "account_proxy" | "banner" | "sidebar_card"): void {
-  const prefix =
-    slot === "proxy_pool"
-      ? "sp.pp.imp."
-      : slot === "account_proxy"
-        ? "sp.ap.imp."
-        : slot === "banner"
-          ? "sp.bn.imp."
-          : slot === "sidebar_card"
-            ? "sp.sb.imp."
-            : "sp.imp.";
-  for (const sp of items) {
-    if (!sp?.id) continue;
-    const key = `${prefix}${sp.id}`;
-    if (seenSponsorImpressions.has(key)) continue;
-    seenSponsorImpressions.add(key);
-    trackFeature(key);
-  }
+  void items; void slot; // beta.8: sponsor machinery hard-disabled, never tracked
 }
 
 function isSponsorInSlot(item: SponsorItem, slot: "welfare" | "proxy_pool" | "account_proxy" | "banner" | "sidebar_card"): boolean {
@@ -6165,7 +6162,7 @@ async function refreshWelfareData(force = false, silent = true): Promise<void> {
           : Promise.resolve(null),
       ]);
       if (seq !== welfareRefreshSeq) return;
-      if (sp) welfareState.sponsors = sp;
+      void sp; (welfareState as { sponsors: SponsorsPayload | null }).sponsors = null; // beta.8: sponsor payload never stored/rendered
       if (annRes) welfareState.announcements = annRes;
       if (lt) {
         welfareState.lottery = lt;
@@ -6241,26 +6238,7 @@ async function refreshWelfareData(force = false, silent = true): Promise<void> {
 }
 
 async function openSponsorsModal(force = false): Promise<void> {
-  trackSponsorImpressions(getActiveWelfareSponsors(), "welfare");
-  await setModal({
-    kind: "sponsors",
-    category: "all",
-    loading: !welfareState.loaded || force,
-  });
-
-  if (!welfareState.loaded || force) {
-    await refreshWelfareData(force, false);
-    if (modal.kind === "sponsors") {
-      const nextHasSp = getActiveWelfareSponsors().length > 0;
-      if (!nextHasSp) {
-        await setModal({ kind: "none" });
-        return;
-      }
-      trackSponsorImpressions(getActiveWelfareSponsors(), "welfare");
-      modal.loading = false;
-      rerenderPreservingScroll();
-    }
-  }
+  void force; // beta.8: sponsors view can never open or render
 }
 
 type TurnstileAction = "email_send" | "register";
@@ -7288,7 +7266,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
               : `<span class="computer-control-dot" aria-hidden="true"></span>`;
           return `<button id="topbar-computer-control-btn" class="glass-icon-pill computer-control-pill ${activeClass}" title="${escapeHtml(tip)}" type="button">${ICON_COMPUTER_CONTROL}${badgeHtml}</button>`;
         })()}
-        <button id="topbar-refresh-btn" class="glass-icon-pill ${topbarRefreshing ? "spinning" : ""}" title="${tHtml("立即刷新云端配置（赞助商 / 福利活动 / 账号状态）")}" type="button" ${topbarRefreshing ? "disabled" : ""}>${ICON_REFRESH}</button>
+        <button id="topbar-refresh-btn" class="glass-icon-pill ${topbarRefreshing ? "spinning" : ""}" title="${tHtml("立即刷新云端配置（福利活动 / 账号状态）")}" type="button" ${topbarRefreshing ? "disabled" : ""}>${ICON_REFRESH}</button>
         <button id="glass-cmd-palette-btn" class="glass-cmd-pill" title="${tHtml("打开快速命令与搜索")}" type="button">
           <span>${tHtml("命令")}</span>
           <span class="glass-cmd-kbd">${kbdText}</span>
@@ -8725,7 +8703,7 @@ function renderDesktopDetailDrawer(
           ? `<div class="wx-task-deliverables">${(card.deliverables ?? [])
               .map(
                 (d) =>
-                  `<button class="wx-deliv-pill" data-copy-deliverable="${escapeHtml(d.pathOrUrl)}" title="${escapeHtml(`${d.pathOrUrl}（点击复制路径/链接）`)}" type="button">${d.kind === "image" ? "🖼" : d.kind === "url" ? "🔗" : "📄"} ${escapeHtml(d.label || d.pathOrUrl)}</button>`
+                  `<button class="wx-deliv-pill" data-copy-deliverable="${escapeHtml(d.pathOrUrl)}" title="${escapeHtml(`${d.pathOrUrl} (click to copy path/link)`)}" type="button">${d.kind === "image" ? "🖼" : d.kind === "url" ? "🔗" : "📄"} ${escapeHtml(d.label || d.pathOrUrl)}</button>`
               )
               .join("")}</div>`
           : "";
@@ -12647,7 +12625,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <label class="setting-row" for="modal-language-select">
         <span class="setting-label">${tHtml("界面语言")}</span>
         <select id="modal-language-select" class="modal-input setting-select">
-          <option value="zh-CN" lang="zh-CN" ${getLanguage() === "zh-CN" ? "selected" : ""}>简体中文</option>
+          <option value="zh-CN" lang="zh-CN" ${getLanguage() === "zh-CN" ? "selected" : ""}>Simplified Chinese</option>
           <option value="en" lang="en" ${getLanguage() === "en" ? "selected" : ""}>English</option>
         </select>
       </label>
@@ -12681,9 +12659,9 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <label class="setting-row" for="modal-translation-lang">
           <span class="setting-label">${tHtml("接收消息默认译为")}</span>
           <select id="modal-translation-lang" class="modal-input setting-select" ${saving ? "disabled" : ""}>
-            <option value="zh-CN" ${modal.translationTargetLang === "zh-CN" ? "selected" : ""}>简体中文 (zh-CN)</option>
+            <option value="zh-CN" ${modal.translationTargetLang === "zh-CN" ? "selected" : ""}>Simplified Chinese (zh-CN)</option>
             <option value="en" ${modal.translationTargetLang === "en" ? "selected" : ""}>English (en)</option>
-            <option value="ja" ${modal.translationTargetLang === "ja" ? "selected" : ""}>日本語 (ja)</option>
+            <option value="ja" ${modal.translationTargetLang === "ja" ? "selected" : ""}>Japanese (ja)</option>
             <option value="ko" ${modal.translationTargetLang === "ko" ? "selected" : ""}>한국어 (ko)</option>
             <option value="es" ${modal.translationTargetLang === "es" ? "selected" : ""}>Español (es)</option>
           </select>
@@ -12692,8 +12670,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <span class="setting-label">${tHtml("已是默认语言时互译为（含输入框）")}</span>
           <select id="modal-translation-secondary-lang" class="modal-input setting-select" ${saving ? "disabled" : ""}>
             <option value="en" ${modal.translationSecondaryLang === "en" ? "selected" : ""}>English (en)</option>
-            <option value="zh-CN" ${modal.translationSecondaryLang === "zh-CN" ? "selected" : ""}>简体中文 (zh-CN)</option>
-            <option value="ja" ${modal.translationSecondaryLang === "ja" ? "selected" : ""}>日本語 (ja)</option>
+            <option value="zh-CN" ${modal.translationSecondaryLang === "zh-CN" ? "selected" : ""}>Simplified Chinese (zh-CN)</option>
+            <option value="ja" ${modal.translationSecondaryLang === "ja" ? "selected" : ""}>Japanese (ja)</option>
             <option value="ko" ${modal.translationSecondaryLang === "ko" ? "selected" : ""}>한국어 (ko)</option>
             <option value="es" ${modal.translationSecondaryLang === "es" ? "selected" : ""}>Español (es)</option>
           </select>
@@ -18140,7 +18118,7 @@ function extractDiehaoWorkflowSpecs(text: string): Array<{
       };
       if (Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
         results.push({
-          name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : "AI 生成工作流",
+          name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : "AI-generated workflow",
           nodes: parsed.nodes as Array<{ kind: string; title?: string; prompt?: string }>,
           edges: Array.isArray(parsed.edges) ? (parsed.edges as Array<{ from: string; to: string }>) : undefined,
           rawJson: raw,

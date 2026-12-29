@@ -2296,4 +2296,10 @@ export const english = {
   "登录中...": "Signing in...",
   "立即注册并登录": "Sign Up & Sign In",
   "立即登录": "Sign In",
+  "待登录账号": "Account waiting to sign in",
+  "默认账号": "Default account",
+  "未命名账号": "Unnamed account",
+  "通用账号": "General account",
+  "同步成功：新增 {0} 个账号，更新 {1} 个账号，写入 {2} 个登录态": "Sync complete: {0} accounts added, {1} accounts updated, {2} sign-in sessions written",
+  "立即刷新云端配置（福利活动 / 账号状态）": "Refresh cloud config now (giveaways / account status)",
 } as const;

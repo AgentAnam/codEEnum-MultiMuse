@@ -2,7 +2,7 @@
 
 Your information, without limits. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
 
-> Status: beta 1.0.0-beta.7 (2026-12-28). English UI. GitHub Release v1.0.0-beta.7 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
+> Status: beta 1.0.0-beta.8 (2026-12-29). English UI. GitHub Release v1.0.0-beta.8 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
 
 ## Features
 
@@ -11,7 +11,7 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 - **Broadcast** — send one prompt to all, or selected, signed-in accounts, with target chips, saved + built-in prompt templates, recent-broadcast history with Reuse, progress and errors.
 - **Compare** — select 2+ signed-in accounts, send one prompt in parallel, and view replies side by side with status, Refresh, copy reply and Save to Notes. Providers that do not populate direct-chat records may stay on "waiting" even after answering in their webview.
 - **Privacy PIN** — optional app-open lock, 4–12 digits, Argon2id-hashed (PIN itself never stored), 5 failed attempts = 60-second lockout. Change/remove requires the current PIN. The PIN is an app-open gate only — it does **not** encrypt stored account/session data on disk. **If you forget the PIN there is no recovery** — you must delete the app data file `privacy-pin.json` in the app data folder, which also removes the lock; keep a note of your PIN somewhere safe.
-- **Providers** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
+- **Providers** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Gemini, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
 - **Contacts / Proxies / Global Notebook / Thanks** — open them from the CE Hub Quick Actions row (Contacts, Proxies, Global Notebook); Notes also opens from Compare → Save to Notes, and the Thanks list opens from the top-bar Special Thanks (♥) button.
 - **Pin / always on top** — pin a conversation, account or group chat (Pin button on its row/menu) to keep it at the top of the chat/account list; pinned items always stay above unpinned ones regardless of sort order. This pins items inside the app list — there is no operating-system always-on-top window mode.
 - **Google sign-in (account)**: **Continue with Google** opens Google in your browser via the free Cloudflare Worker sync server at `https://sync.codeenum.com` (source: `sync-server-cf/`), then signs you in automatically. It works once the owner sets the Google OAuth secrets on the Worker (see `sync-server-cf/README.md`); until then the server honestly reports not configured. Username/password sign-in also works.
@@ -23,7 +23,7 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 - **Switch / open**: click an account in CE Hub or Chats. **Remove / sign out**: account menu → Sign out, or Remove this account (removing clears that account's local browser profile and cookies and cannot be undone).
 - **Reload / zoom / theme**: reload the account page from its toolbar; font & UI zoom and light/dark theme are in Settings → Appearance (theme applies immediately).
 - **Window**: minimize to the system tray on close (optional, Settings), full-screen from the window controls. Share/network links (e.g. Muse Network) can be opened with a chosen signed-in account from the link opener.
-- **First run**: install, open the app, add your first account — no codEEnum account or server sign-up is needed. Optionally set a Privacy PIN (below).
+- **First run**: install, open the app, add your first account — local use needs no codEEnum account or server sign-up. Optional Google sign-in / sync uses the codEEnum sync server at `sync.codeenum.com` (see PRIVACY.md). Optionally set a Privacy PIN (below).
 
 ## Requirements
 
@@ -32,11 +32,11 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 
 ## Install
 
-1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.7](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.7)
-   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.7/codEEnum-MultiMuse-windows-x64-setup.exe)
-   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.7/codEEnum-MultiMuse-android-arm64-debug.apk)
+1. Download from the published release: [codEEnum Multi Muse 1.0.0-beta.8](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.0-beta.8)
+   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.8/codEEnum-MultiMuse-windows-x64-setup.exe)
+   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.0-beta.8/codEEnum-MultiMuse-android-arm64-debug.apk)
 2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
-   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0-beta.7.
+   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.0-beta.8.
 3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Updates

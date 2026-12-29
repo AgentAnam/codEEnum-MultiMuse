@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.8 — 2026-12-29
+
+- English sweep: remaining visible Chinese text is English — auto account names (signed-in / waiting-to-sign-in placeholders and numbered accounts), time-zone and notification-sound labels, PDF page markers, language option labels, and the last untranslated UI strings. Custom names you typed yourself are unchanged.
+- Providers: Gemini is now selectable like the other providers (MusePrime option-list parity); it uses the existing native-protocol sign-in flow.
+- Sponsors: sponsor machinery is hard-disabled — no sponsor data is stored, no sponsor impressions are tracked, and the sponsors view can never open or render.
+- PRIVACY: new `sync.codeenum.com` section describing Google sign-in (verified email, account linking, device session, one-time poll handoff) and encrypted snapshot/blob storage on Cloudflare; README first-run wording qualified for the optional sync account.
+- Published as a GitHub prerelease (beta) with Windows exe, Android APK and latest.json assets and SHA-256 hashes in the release notes.
+
 ## 1.0.0-beta.7 — 2026-12-28
 
 - Google sign-in wired end to end: free Cloudflare Worker sync server (`sync-server-cf/`, route `sync.codeenum.com`) with `/auth/google/start`, `/auth/google/callback` (code exchange + ID-token JWKS verification) and one-time `/auth/google/poll` session handoff; app **Continue with Google** button enabled with the sync server URL (default `https://sync.codeenum.com`), opens the system browser and polls for the session. Google OAuth secrets live only as Cloudflare Worker secrets — until the owner sets them, sign-in honestly reports not configured. No fake login.

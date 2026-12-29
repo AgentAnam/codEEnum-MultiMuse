@@ -11,9 +11,17 @@
 - The extension connects only to the local desktop app with a token you paste from the app settings; page content it reads for automation stays on your device and is sent only to the account/service you are using.
 - It requests broad permissions because it automates signed-in provider pages: `cookies`, `debugger`, `declarativeNetRequest`, `webNavigation`, `sidePanel`, `tabs`, `activeTab`, `scripting`, `storage`, `alarms`, and host access to `http://*/*` + `https://*/*` (all sites). Only install it if you use the companion features, and review these permissions in your browser before enabling it.
 
-## Sync (off unless you configure it)
+## codEEnum sync server — sync.codeenum.com (Google sign-in)
 
-- No sync runs by default and no codEEnum/upstream sync server is configured in this build.
+- Local use needs no codEEnum account. If you choose **Continue with Google**, the app opens Google in your browser through the codEEnum sync server at `https://sync.codeenum.com` (a Cloudflare Worker; source in `sync-server-cf/`).
+- The server receives your Google **verified email address** from Google's ID token (after verifying its signature, audience, issuer, expiry and nonce), then creates or links a codEEnum sync account for that email and issues a device session to the app. The sign-in handoff to the app is a one-time poll token that expires after 10 minutes.
+- Registration is first-user only by default (`first_only`): the first Google account creates the sync account; later Google accounts are rejected unless the server operator adds them to an allowlist.
+- If you enable sync to this server, it stores your **encrypted** snapshot/blob (Argon2id key derivation + AES-256-GCM, encrypted on your device before upload) plus account metadata (account email/username, device/session records, timestamps and blob sizes) in a Cloudflare Durable Object. The operator can see that metadata, but not the contents of the encrypted snapshot without your sync passphrase. Keep the passphrase safe — it cannot be recovered.
+- Google OAuth client secrets live only as Cloudflare Worker secrets on the server; they are never in the app. No Google password is seen by the app or the sync server.
+
+## Other sync (off unless you configure it)
+
+- Apart from the optional Google sign-in above, no sync runs by default.
 - If you configure one yourself, the app can sync an encrypted bundle (Argon2id key derivation + AES-256-GCM; legacy PBKDF2-SHA256 bundles can still be opened) to a destination you choose: WebDAV, a generic HTTP endpoint, a Cloudflare Worker slot, a private GitHub Gist, or a self-hosted sync server. The destination then stores the encrypted bundle (ciphertext) plus connection metadata; whoever runs that destination can see that metadata, so use only endpoints you trust and a strong sync passphrase.
 - Exported sync bundle files are encrypted the same way; keep the passphrase safe — it cannot be recovered.
 
