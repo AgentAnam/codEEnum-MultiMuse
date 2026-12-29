@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.9 — 2026-12-29
+
+- Updater: prerelease builds no longer try the dead `/releases/latest/download/latest.json` manifest first; they go straight to the prerelease-aware GitHub releases list.
+- Inactive upstream paths disabled: compile-time server release/thanks endpoints and frontend hot-update check are hard-disabled; updates come only from codEEnum GitHub Releases.
+- Docs: manual update explicitly required once from beta.5 and earlier; beta.6+ should see newer betas in-app.
+- Published as a GitHub prerelease (beta) with Windows exe, Android APK and latest.json assets and SHA-256 hashes in the release notes.
+
 ## 1.0.0-beta.8 — 2026-12-29
 
 - English sweep: remaining visible Chinese text is English — auto account names (signed-in / waiting-to-sign-in placeholders and numbered accounts), time-zone and notification-sound labels, PDF page markers, language option labels, and the last untranslated UI strings. Custom names you typed yourself are unchanged.

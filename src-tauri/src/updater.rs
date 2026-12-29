@@ -25,23 +25,14 @@ fn is_allowed_http_loopback(url: &Url) -> bool {
 }
 
 fn server_releases_url() -> Option<String> {
-  let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
-  let parsed = Url::parse(clean).ok()?;
-  if parsed.scheme() == "https" || is_allowed_http_loopback(&parsed) {
-    Some(format!("{clean}/v1/releases/latest"))
-  } else {
-    None
-  }
+  // codEEnum: upstream compile-time server disabled; GitHub releases only.
+  let _ = RAW_SERVER_URL;
+  None
 }
 
 fn server_thanks_url() -> Option<String> {
-  let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
-  let parsed = Url::parse(clean).ok()?;
-  if parsed.scheme() == "https" || is_allowed_http_loopback(&parsed) {
-    Some(format!("{clean}/v1/thanks/latest"))
-  } else {
-    None
-  }
+  let _ = RAW_SERVER_URL;
+  None
 }
 
 static UPDATE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
@@ -597,15 +588,19 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
     }
   }
 
-  if let Ok((200..=299, body)) =
-    fetch_text_with_status(app, LATEST_MANIFEST_URL, &user_agent, Some("application/json")).await
-  {
+  // /releases/latest skips prereleases: prerelease builds go straight to
+  // the releases API instead of a dead manifest request first.
+  if !parse_version(&current_version).is_prerelease {
+    if let Ok((200..=299, body)) =
+      fetch_text_with_status(app, LATEST_MANIFEST_URL, &user_agent, Some("application/json")).await
+    {
     if let Ok(manifest) = serde_json::from_value::<LatestManifest>(
       serde_json::from_str::<serde_json::Value>(&body).unwrap_or(serde_json::Value::Null),
     ) {
       if let Some(res) = manifest_to_update_result(app, &current_version, platform_key, manifest) {
         return Ok(enrich_update_result(app, &user_agent, res).await);
       }
+    }
     }
   }
 

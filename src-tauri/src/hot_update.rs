@@ -483,6 +483,10 @@ fn has_valid_local_blob(blobs_dir: &Path, sha: &str, expected_size: u64) -> bool
 }
 
 pub async fn check_frontend_hot_update(app: &AppHandle) -> Option<FrontendHotUpdateCheck> {
+  // codEEnum: frontend hot-update disabled; full GitHub releases only.
+  let _ = app;
+  return None;
+  #[allow(unreachable_code)]
   let server_base = server_base_url()?;
   if parse_verifying_key().is_none() {
     return None;
