@@ -2925,7 +2925,7 @@
   fn meta_accounts_center_forces_english_locale() {
     let plain = Url::parse("https://accountscenter.meta.com/").unwrap();
     let rewritten = SessionManager::force_english_meta_accounts_url(&plain).unwrap();
-    assert_eq!(rewritten.as_str(), "https://accountscenter.meta.com/?locale=en_US");
+    assert_eq!(rewritten.as_str(), "https://accountscenter.meta.com/?locale=en_US&hl=en&lang=en_US");
 
     let chinese = Url::parse("https://accountscenter.meta.com/?locale=zh_TW&x=1").unwrap();
     let rewritten = SessionManager::force_english_meta_accounts_url(&chinese).unwrap();
@@ -2933,8 +2933,13 @@
     assert!(rewritten.as_str().contains("x=1"));
     assert!(!rewritten.as_str().contains("zh_TW"));
 
-    let english = Url::parse("https://accountscenter.meta.com/?locale=en_US").unwrap();
+    let english = Url::parse("https://accountscenter.meta.com/?locale=en_US&hl=en&lang=en_US").unwrap();
     assert!(SessionManager::force_english_meta_accounts_url(&english).is_none());
+    // locale alone is not enough (v1.0.3 still Chinese): hl/lang added.
+    let partial = Url::parse("https://accountscenter.meta.com/?locale=en_US").unwrap();
+    let rewritten = SessionManager::force_english_meta_accounts_url(&partial).unwrap();
+    assert!(rewritten.as_str().contains("hl=en"));
+    assert!(rewritten.as_str().contains("lang=en_US"));
 
     let other = Url::parse("https://muse.ai/").unwrap();
     assert!(SessionManager::force_english_meta_accounts_url(&other).is_none());

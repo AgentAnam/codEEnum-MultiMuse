@@ -19152,3 +19152,12 @@ html[data-theme="dark"] .pool-warn-hint {
 .ce-chat-window-controls button{width:auto;min-width:44px;height:32px;padding:0 10px;display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(234,88,12,.55);border-radius:9px;background:rgba(234,88,12,.14);font-size:12px;font-weight:700}
 .ce-chatwin-btn-label{white-space:nowrap}
 @media (max-width:900px){.ce-chatwin-btn-label{display:none}.ce-chat-window-controls button{min-width:38px;padding:0 8px}}
+
+/* v1.0.4 chat-window bar: solid, topmost, clickable; never ghost under top nav */
+.ce-chat-window{z-index:300}
+.ce-chat-window-bar{background:#2a1a12;color:#fff;position:relative;z-index:2}
+:root:not([data-theme="dark"]) .ce-chat-window-bar{background:#fff3ea;color:#431407}
+.ce-chat-window-controls{position:relative;z-index:3;pointer-events:auto}
+.ce-chat-window-controls button{pointer-events:auto;cursor:pointer}
+.ce-chat-window-dock{z-index:320}
+.ce-update-chip{font-weight:700}

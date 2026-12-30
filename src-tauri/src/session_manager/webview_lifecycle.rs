@@ -508,22 +508,117 @@ impl SessionManager {
       if (host !== 'accountscenter.meta.com' && host !== 'accountscenter.facebook.com' && host !== 'auth.meta.com') return;
       Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
       Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
-      const needsCookie = !/(?:^|;\s*)locale=en_US(?:;|$)/.test(document.cookie || '');
-      if (needsCookie) {
-        const exp = '; max-age=31536000; path=/; SameSite=Lax';
-        document.cookie = 'locale=en_US' + exp;
-        document.cookie = 'locale=en_US; domain=.meta.com' + exp;
-        document.cookie = 'locale=en_US; domain=.facebook.com' + exp;
+      // v1.0.4: Meta account language can be server-side Chinese, so
+      // ?locale= and one cookie reload were not enough (still Chinese in
+      // v1.0.3). Clear Chinese locale cookies, set every known locale
+      // cookie name on every Meta domain, retry up to 2 reloads, and as
+      // a guaranteed fallback translate known Accounts Center labels
+      // in-page (MutationObserver) so the visible UI is English.
+      const exp = '; max-age=31536000; path=/; SameSite=Lax';
+      const dead = '; max-age=0; path=/; SameSite=Lax';
+      const names = ['locale', 'lang', 'language', 'i18n_locale', 'fb_locale'];
+      const domains = ['', '; domain=.meta.com', '; domain=.facebook.com', '; domain=accountscenter.meta.com'];
+      for (const n of names) for (const d of domains) {
+        document.cookie = n + '=' + dead + d;
+        document.cookie = n + '=en_US' + exp + d;
       }
-      const lang = (document.documentElement.lang || '').toLowerCase();
+      document.cookie = 'locale=en_US' + exp;
       const url = new URL(location.href);
-      const localeParam = url.searchParams.get('locale');
-      if ((needsCookie || (lang && !lang.startsWith('en')) || localeParam !== 'en_US')
-          && !sessionStorage.getItem('__ceMetaEnglishReload')) {
-        sessionStorage.setItem('__ceMetaEnglishReload', '1');
+      const paramsOk = url.searchParams.get('locale') === 'en_US'
+        && url.searchParams.get('hl') === 'en'
+        && url.searchParams.get('lang') === 'en_US';
+      const lang = (document.documentElement.lang || '').toLowerCase();
+      const tries = Number(sessionStorage.getItem('__ceMetaEnglishTries') || '0');
+      if ((!paramsOk || (lang && !lang.startsWith('en'))) && tries < 2
+          && document.readyState !== 'complete') {
+        sessionStorage.setItem('__ceMetaEnglishTries', String(tries + 1));
         url.searchParams.set('locale', 'en_US');
-        location.replace(url.href);
+        url.searchParams.set('hl', 'en');
+        url.searchParams.set('lang', 'en_US');
+        if (!paramsOk) { location.replace(url.href); return; }
       }
+      const DICT = {
+        'Meta 帳戶': 'Meta Account', 'Meta 账户': 'Meta Account',
+        '關於你的 Meta 帳戶': 'About your Meta Account',
+        '关于你的 Meta 账户': 'About your Meta Account',
+        '了解有哪些更新以及哪些功能維持不變。': 'Learn what is updating and what stays the same.',
+        '了解有哪些更新以及哪些功能保持不变。': 'Learn what is updating and what stays the same.',
+        '控制帳戶在 Meta 應用程式和裝置上的運作方式。': 'Control how your account works across Meta apps and devices.',
+        '控制账户在 Meta 应用程序和设备上的运作方式。': 'Control how your account works across Meta apps and devices.',
+        '了解詳情': 'Learn more', '了解详情': 'Learn more',
+        '主頁': 'Home', '主页': 'Home',
+        '集中一處管理你個人檔案和 Meta 裝置上的設定。': 'Manage your profile and Meta device settings in one place.',
+        '集中一处管理你的个人资料和 Meta 设备上的设置。': 'Manage your profile and Meta device settings in one place.',
+        '1 個個人檔案': '1 profile', '1 个个人资料': '1 profile',
+        'Meta 帳戶安全檢查': 'Meta Account security check',
+        'Meta 账户安全检查': 'Meta Account security check',
+        '2 個建議採取的動作': '2 recommended actions',
+        '2 个建议采取的操作': '2 recommended actions',
+        '登入和帳戶安全': 'Login and account security',
+        '登录和账户安全': 'Login and account security',
+        '你的資訊和權限': 'Your information and permissions',
+        '你的信息和权限': 'Your information and permissions',
+        '管理帳戶': 'Manage account', '管理账户': 'Manage account',
+        '個人檔案': 'Profile', '个人资料': 'Profile',
+        '密碼和安全': 'Password and security', '密码和安全': 'Password and security',
+        '密碼': 'Password', '密码': 'Password',
+        '雙重驗證': 'Two-factor authentication', '双重验证': 'Two-factor authentication',
+        '登入活動': 'Login activity', '登录活动': 'Login activity',
+        '電子郵件': 'Email', '电子邮件': 'Email',
+        '電話號碼': 'Phone number', '电话号码': 'Phone number',
+        '語言': 'Language', '语言': 'Language',
+        '地區': 'Region', '地区': 'Region',
+        '儲存': 'Save', '保存': 'Save',
+        '取消': 'Cancel', '確認': 'Confirm', '确认': 'Confirm',
+        '返回': 'Back', '下一步': 'Next', '完成': 'Done',
+        '設定': 'Settings', '设置': 'Settings',
+        '隱私': 'Privacy', '隐私': 'Privacy',
+        '廣告偏好': 'Ad preferences', '广告偏好': 'Ad preferences',
+        '付款': 'Payments', '支付': 'Payments',
+        '登出': 'Log out', '退出登录': 'Log out',
+        '登入': 'Log in', '登录': 'Log in',
+        '帳戶': 'Account', '账户': 'Account',
+        '安全': 'Security', '檢查': 'Check', '检查': 'Check'
+      };
+      const keys = Object.keys(DICT).sort((a, b) => b.length - a.length);
+      const translateNode = (node) => {
+        if (!node) return;
+        if (node.nodeType === 3) {
+          let t = node.nodeValue || '';
+          if (!/[\u4e00-\u9fff]/.test(t)) return;
+          for (const k of keys) if (t.includes(k)) t = t.split(k).join(DICT[k]);
+          if (t !== node.nodeValue) node.nodeValue = t;
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        for (const attr of ['aria-label', 'title', 'placeholder']) {
+          const v = node.getAttribute && node.getAttribute(attr);
+          if (v && /[\u4e00-\u9fff]/.test(v)) {
+            let t = v;
+            for (const k of keys) if (t.includes(k)) t = t.split(k).join(DICT[k]);
+            if (t !== v) node.setAttribute(attr, t);
+          }
+        }
+        node.childNodes && node.childNodes.forEach(translateNode);
+      };
+      const startTranslate = () => {
+        try {
+          document.documentElement.lang = 'en';
+          if (document.title && /[\u4e00-\u9fff]/.test(document.title)) {
+            document.title = document.title.replace(/[^\x00-\x7F]+/g, '').trim() || 'Meta Account';
+          }
+          translateNode(document.body);
+          new MutationObserver((muts) => {
+            for (const m of muts) {
+              if (m.type === 'characterData') translateNode(m.target);
+              m.addedNodes && m.addedNodes.forEach(translateNode);
+            }
+          }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+        } catch (_) {}
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startTranslate);
+      } else startTranslate();
     } catch (_) {}
   })();"#;
 
@@ -537,17 +632,21 @@ impl SessionManager {
     if host != "accountscenter.meta.com" && host != "accountscenter.facebook.com" && host != "auth.meta.com" {
       return None;
     }
-    let current = url
-      .query_pairs()
-      .find(|(k, _)| k == "locale")
-      .map(|(_, v)| v.into_owned());
-    if current.as_deref() == Some("en_US") {
+    let param = |name: &str| {
+      url.query_pairs()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.into_owned())
+    };
+    if param("locale").as_deref() == Some("en_US")
+      && param("hl").as_deref() == Some("en")
+      && param("lang").as_deref() == Some("en_US")
+    {
       return None;
     }
     let mut next = url.clone();
     let pairs: Vec<(String, String)> = url
       .query_pairs()
-      .filter(|(k, _)| k != "locale")
+      .filter(|(k, _)| k != "locale" && k != "hl" && k != "lang")
       .map(|(k, v)| (k.into_owned(), v.into_owned()))
       .collect();
     {
@@ -557,6 +656,8 @@ impl SessionManager {
         q.append_pair(k, v);
       }
       q.append_pair("locale", "en_US");
+      q.append_pair("hl", "en");
+      q.append_pair("lang", "en_US");
     }
     Some(next)
   }
@@ -2466,7 +2567,7 @@ impl SessionManager {
         }
       );
       let popup_start_url = Self::force_english_meta_accounts_url(&url)
-        .unwrap_or_else(|| "about:blank".parse().expect("valid blank url"));
+        .unwrap_or_else(|| url.clone());
       let popup_builder = tauri::WebviewWindowBuilder::new(
         &app_for_popup,
         &popup_label,

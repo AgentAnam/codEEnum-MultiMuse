@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 — 2026-12-30
+
+- Fix: Meta Accounts Center still Chinese in 1.0.3. Meta account language can be server-side, so locale parameter + one cookie reload was not enough. Now: locale/hl/lang English parameters, Chinese locale cookies cleared and English cookies set on all Meta domains, up to 2 guarded reloads, and an in-page English translation fallback for known Accounts Center labels so the visible UI is English. Also fixed a popup bug where an already-English Accounts Center URL fell back to about:blank. If some deep page still shows Chinese, change the account language once inside Meta Account settings; the main labels are translated in-app.
+- Fix: chat-window Minimize/Maximize ghost text overlapping top nav tabs and buttons not working. The window bar could slide under the translucent top bar (maximize placed it at y=48). Now windows are clamped below the top bar on open/drag/maximize/render, the bar is solid and topmost with clickable controls.
+- Fix: no update option showing. Auto-check ran only at startup then every 30 minutes, and the Update chip only appeared after a check found one. Now checks run every 5 minutes and on focus, and a Check updates / Update vX chip is always visible in the top bar.
+
 ## 1.0.3 — 2026-12-30
 
 - Fix: multi-chat windows now work for lightweight/Direct Muse accounts (v1.0.2 excluded them, so Window did nothing). Switching to a Direct account no longer closes its chat-window webview.

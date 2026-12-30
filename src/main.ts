@@ -3741,7 +3741,7 @@ type ChatWindowState = {
 const CHAT_WINDOW_TITLE_H = 44;
 const CHAT_WINDOW_MAX = 12;
 let chatWindows: ChatWindowState[] = [];
-let chatWindowZCounter = 60;
+let chatWindowZCounter = 300;
 let lastChatWindowSyncKey = "";
 let chatWindowSyncRaf: number | null = null;
 
@@ -3757,6 +3757,23 @@ function isChatWindowEligible(acc: AccountRecord | undefined): boolean {
   if (!acc) return false;
   if (acc.providerId === "cue" || acc.providerId === "dot" || acc.providerId === "gemini") return false;
   return true;
+}
+
+// v1.0.4: chat-window bar must never slide under the translucent top
+// nav bar (ghost Minimize/Maximize text, buttons unclickable in v1.0.3).
+function chatWindowSafeTop(): number {
+  try {
+    const bar = document.querySelector<HTMLElement>(".glass-topbar");
+    if (bar) return Math.ceil(bar.getBoundingClientRect().bottom) + 8;
+  } catch {}
+  return 76;
+}
+function clampChatWindow(w: ChatWindowState): void {
+  const safeTop = chatWindowSafeTop();
+  if (w.y < safeTop) w.y = safeTop;
+  const maxY = Math.max(safeTop, (window.innerHeight || 800) - 80);
+  if (w.y > maxY) w.y = maxY;
+  if (w.x < 0) w.x = 0;
 }
 
 function openChatWindow(providerId: ProviderId, uuid: string): void {
@@ -3777,7 +3794,7 @@ function openChatWindow(providerId: ProviderId, uuid: string): void {
       providerId,
       uuid,
       x: Math.max(12, Math.round(vw - width - 24 - (n % 5) * 36)),
-      y: Math.max(56, 64 + (n % 5) * 36),
+      y: chatWindowSafeTop() + (n % 5) * 36,
       width,
       height,
       minimized: false,
@@ -3846,6 +3863,7 @@ function renderChatWindows(state: ManagerSnapshot): string {
     syncChatWindowsToBackend();
     return "";
   }
+  chatWindows.forEach(clampChatWindow);
   const minimized = chatWindows.filter((w) => w.minimized);
   const windowsHtml = chatWindows
     .filter((w) => !w.minimized)
@@ -3922,9 +3940,9 @@ function bindChatWindowEventsOnce(): void {
         } else {
           w.prevRect = { x: w.x, y: w.y, width: w.width, height: w.height };
           w.x = 8;
-          w.y = 48;
+          w.y = chatWindowSafeTop();
           w.width = Math.max(360, (window.innerWidth || 1280) - 16);
-          w.height = Math.max(420, (window.innerHeight || 800) - 56);
+          w.height = Math.max(420, (window.innerHeight || 800) - w.y - 8);
           w.maximized = true;
         }
         w.z = ++chatWindowZCounter;
@@ -3974,7 +3992,7 @@ function bindChatWindowEventsOnce(): void {
         w.height = Math.max(380, start.height + (mv.clientY - startY));
       } else {
         w.x = Math.min(Math.max(0, start.x + (mv.clientX - startX)), Math.max(0, window.innerWidth - 120));
-        w.y = Math.min(Math.max(40, start.y + (mv.clientY - startY)), Math.max(40, window.innerHeight - 80));
+        w.y = Math.min(Math.max(chatWindowSafeTop(), start.y + (mv.clientY - startY)), Math.max(chatWindowSafeTop(), window.innerHeight - 80));
       }
       if (el) {
         el.style.left = `${Math.round(w.x)}px`;
@@ -7563,7 +7581,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span>${showProUi && isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
         })()}
         <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
-        ${updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
+        ${updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? `<button id="check-update-btn" class="lg-topbar-chip active ce-update-chip" title="Update available" type="button">Update${updateState.result?.latestVersion ? ` v${escapeHtml(updateState.result.latestVersion)}` : ""}</button>` : `<button id="check-update-btn" class="lg-topbar-chip ce-update-chip" title="Check for updates" type="button">${updateState.checking ? "Checking…" : "Check updates"}</button>`}
         ${winControls}
       </div>
     </header>
@@ -11013,7 +11031,7 @@ async function maybeAutoCheckForUpdates(): Promise<void> {
     }
     return;
   }
-  const interval = updateState.result?.hasUpdate ? 2 * 60 * 60 * 1000 : 30 * 60 * 1000;
+  const interval = 5 * 60 * 1000; // v1.0.4: was 30min, so a release published while the app ran showed no update option
   if (now - updateState.lastCheckedAt >= interval) {
     await runCheckForUpdates(true);
   }
@@ -36693,7 +36711,7 @@ async function bootstrap(): Promise<void> {
   }, 1500);
   window.setInterval(() => {
     void maybeAutoCheckForUpdates();
-  }, 30 * 60 * 1000);
+  }, 5 * 60 * 1000);
   window.setInterval(() => {
     lastWelfareFocusRefreshAt = Date.now();
     void refreshWelfareData(false, true);
