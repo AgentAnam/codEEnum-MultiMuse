@@ -479,6 +479,22 @@ impl SessionManager {
   /// (Direct) Muse/Hark accounts count: main stage stays native, the
   /// window shows the real web chat. v1.0.2 excluded them, so Window did
   /// nothing for Muse accounts.
+  /// v1.0.3: chat / Meta account pages must stay inside Multi Muse,
+  /// never open in the external browser (MS Edge).
+  pub(crate) fn is_in_app_popup_url(url: &Url) -> bool {
+    if url.scheme() != "https" {
+      return false;
+    }
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    host == "accountscenter.meta.com"
+      || host == "accountscenter.facebook.com"
+      || host == "auth.meta.com"
+      || host == "muse.ai"
+      || host.ends_with(".muse.ai")
+      || host == "meta.ai"
+      || host.ends_with(".meta.ai")
+  }
+
   pub(crate) fn can_open_chat_window(acc: &AccountRecord) -> bool {
     !acc.provider_id.is_cue() && !acc.provider_id.is_dot() && !acc.provider_id.is_gemini()
   }
@@ -2377,12 +2393,17 @@ impl SessionManager {
           classify_top_level_url(&spec_for_popup, &unwrapped, false),
           NavigationDecision::Deny
         ) && !Self::has_explicit_download_hint(&unwrapped)
+          && !Self::is_in_app_popup_url(&unwrapped)
         {
           let _ = open::that_detached(Self::force_english_meta_accounts_url(&unwrapped).unwrap_or_else(|| unwrapped.clone()).as_str());
           return tauri::webview::NewWindowResponse::Deny;
         }
       }
-      let decision = classify_top_level_url(&spec_for_popup, &url, true);
+      let decision = if Self::is_in_app_popup_url(&url) {
+        NavigationDecision::AllowHttps
+      } else {
+        classify_top_level_url(&spec_for_popup, &url, true)
+      };
       let is_connector_oauth_popup = Arc::new(AtomicBool::new(false));
       match decision {
         NavigationDecision::ExternalGoogleOAuth => {
@@ -2581,6 +2602,14 @@ Self::META_ACCOUNTS_ENGLISH_INIT_JS,
               return true;
             }
             let target = Self::unwrap_link_shim_url(nav_url).unwrap_or_else(|| nav_url.clone());
+            if Self::is_in_app_popup_url(&target) {
+              if let Some(pw) = app_popup_nav.get_webview_window(&popup_label_for_close) {
+                let dest = Self::force_english_meta_accounts_url(&target)
+                  .unwrap_or_else(|| target.clone());
+                let _ = pw.navigate(dest);
+              }
+              return false;
+            }
             if Self::is_probable_download_url(&target) {
               return true;
             }
