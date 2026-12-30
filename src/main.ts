@@ -7160,7 +7160,7 @@ function bindInlineProxySponsorRoots(): void {
 }
 
 function renderAppLogoSvg(className: string): string {
-  return `<img class="${className}" src="/codeenum-multimuse-logo.png" alt="codEEnum Multi Muse" />`;
+  return `<img class="${className}" src="/codeenum-icon.png" alt="codEEnum" />`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -7879,8 +7879,8 @@ function renderCeHub(state: ManagerSnapshot): string {
     `<div class="ce-hub-card"><span>${label}</span><strong>${value}</strong><small>${sub}</small></div>`;
   return `<div class="ce-hub">
     <header class="ce-hub-head">
-      <img src="/codeenum-icon.png" alt="" class="ce-hub-logo" />
-      <div><h1>CE Hub</h1><p>CE Workspace · codEEnum Multi Muse · isolated accounts</p></div><button class="ce-pin-open" data-ce-action="pin" type="button">Privacy Lock</button>
+      <img src="/codeenum-multimuse-logo.png" alt="codEEnum Multi Muse" class="ce-hub-logo ce-hub-combined-logo" />
+      <div><h1 class="ce-hub-brand-equal"><span>codEEnum</span><span>Multi Muse</span></h1><p>CE Hub · CE Workspace · isolated accounts</p></div><button class="ce-pin-open" data-ce-action="pin" type="button">Privacy Lock</button>
     </header>
     <section class="ce-hub-cards">
       ${card("Accounts", total, `${authed} signed in`)}
