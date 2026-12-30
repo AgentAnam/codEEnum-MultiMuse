@@ -3773,6 +3773,12 @@ function chatWindowSafeTop(): number {
   return 76;
 }
 function clampChatWindow(w: ChatWindowState): void {
+  if (w.maximized) { // v1.0.6 true full-screen, bar on top
+    w.x = 0; w.y = 0;
+    w.width = window.innerWidth || 1280;
+    w.height = window.innerHeight || 800;
+    return;
+  }
   const safeTop = chatWindowSafeTop();
   if (w.y < safeTop) w.y = safeTop;
   const maxY = Math.max(safeTop, (window.innerHeight || 800) - 80);
@@ -3913,12 +3919,28 @@ function findChatWindowByKey(key: string): ChatWindowState | undefined {
 }
 
 let chatWindowEventsBound = false;
+let chatWinControlGuard = { key: "", at: 0 };
 function bindChatWindowEventsOnce(): void {
   if (chatWindowEventsBound) return;
   chatWindowEventsBound = true;
+  // v1.0.6: act on pointerdown (capture) so native webview overlays /
+  // lost click events cannot make Minimize/Maximize appear dead.
+  document.addEventListener("pointerdown", (ev) => {
+    const target = ev.target as HTMLElement | null;
+    if (!target || (ev as PointerEvent).button !== 0) return;
+    const btn = target.closest<HTMLElement>("[data-chatwin-min],[data-chatwin-max],[data-chatwin-close],[data-chatwin-restore]");
+    if (!btn) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const guardKey = btn.dataset.chatwinMin || btn.dataset.chatwinMax || btn.dataset.chatwinClose || btn.dataset.chatwinRestore || "";
+    chatWinControlGuard = { key: guardKey, at: Date.now() };
+    btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  }, true);
   document.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement | null;
     if (!target) return;
+    // v1.0.6: ignore the real click following pointerdown handling.
+    if (ev.isTrusted && Date.now() - chatWinControlGuard.at < 600 &&
+        target.closest("[data-chatwin-min],[data-chatwin-max],[data-chatwin-close],[data-chatwin-restore]")) return;
     const openBtn = target.closest<HTMLElement>("[data-open-chat-window]");
     if (openBtn) {
       ev.preventDefault();
@@ -3943,10 +3965,10 @@ function bindChatWindowEventsOnce(): void {
           w.prevRect = null;
         } else {
           w.prevRect = { x: w.x, y: w.y, width: w.width, height: w.height };
-          w.x = 8;
-          w.y = chatWindowSafeTop();
-          w.width = Math.max(360, (window.innerWidth || 1280) - 16);
-          w.height = Math.max(420, (window.innerHeight || 800) - w.y - 8);
+          w.x = 0;
+          w.y = 0;
+          w.width = window.innerWidth || 1280;
+          w.height = window.innerHeight || 800;
           w.maximized = true;
         }
         w.z = ++chatWindowZCounter;
@@ -20282,8 +20304,21 @@ function renderMarkdownBlocks(segment: string, memberAliases: string[]): string 
   return out.join("");
 }
 
+
+// v1.0.6: hide injected Chinese context wrapper, English only.
+// Keeps only the user's latest question after the wrapper marker.
+function stripInjectedContextWrapper(text: string): string {
+  const markers = ["用户最新问题：", "用户最新问题:", "Latest user question:"];
+  for (const m of markers) {
+    const i = text.lastIndexOf(m);
+    if (i >= 0 && (text.includes("以下是同一会话") || text.includes("近期上下文") || m.startsWith("Latest"))) {
+      return text.slice(i + m.length).trim();
+    }
+  }
+  return text;
+}
 function formatMessageTextForCopy(content: string): string {
-  return content
+  return stripInjectedContextWrapper(content)
     .replace(/\[\[muse_options\]\]\s*\n?/g, "")
     .replace(/\n?\[\[\/muse_options\]\]/g, "")
     .replace(/\[\[hatch_widget:[A-Za-z0-9._:-]*\]?\]?/g, "")
@@ -20355,7 +20390,7 @@ function renderPlainTextSegmentWithMuseOptions(segment: string, memberAliases: s
 }
 
 function renderMessageTextWithMentions(content: string, memberAliases: string[]): string {
-  const normalized = content
+  const normalized = stripInjectedContextWrapper(content)
     .replace(/\r\n/g, "\n")
     .replace(/\[\[hatch_widget:[A-Za-z0-9._:-]*\]?\]?/g, "");
   if (!normalized.includes("[[muse_options]]")) {

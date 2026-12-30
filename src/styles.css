@@ -19168,3 +19168,15 @@ html[data-theme="dark"] .pool-warn-hint {
 .ce-hub-combined-logo{width:150px;height:auto;object-fit:contain}
 .ce-hub-brand-equal{display:flex;gap:12px;flex-wrap:wrap}
 .ce-hub-brand-equal span{font-size:28px;line-height:1.1}
+
+/* v1.0.6 window controls both themes, true full-screen, visible dock */
+.ce-chat-window.is-maximized{left:0!important;top:0!important;width:100vw!important;height:100vh!important;border-radius:0;z-index:900!important}
+.ce-chat-window{background:#ffffff;color:#1c1917}
+:root[data-theme="dark"] .ce-chat-window{background:#171a21;color:#f5f5f4}
+.ce-chat-window-bar{background:#fff3ea;color:#431407}
+:root[data-theme="dark"] .ce-chat-window-bar{background:#2a1a12;color:#ffffff}
+.ce-chat-window-controls button{background:#ffffff;color:#9a3412;border:1px solid #ea580c;pointer-events:auto}
+:root[data-theme="dark"] .ce-chat-window-controls button{background:#431407;color:#ffedd5;border-color:#f97316}
+.ce-chat-window-dock{z-index:950;pointer-events:auto}
+.ce-chat-window-dock-item{background:#ffffff;color:#431407;border:1px solid #ea580c;pointer-events:auto;opacity:1}
+:root[data-theme="dark"] .ce-chat-window-dock-item{background:#2a1a12;color:#ffedd5;border-color:#f97316}

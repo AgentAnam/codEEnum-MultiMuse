@@ -594,6 +594,29 @@ async fn batch_set_lightweight_chat(
   mgr.batch_set_lightweight_chat(&app, enabled).await
 }
 
+
+fn strip_injected_context_wrapper(text: &str) -> String {
+    for marker in ["用户最新问题：", "用户最新问题:", "Latest user question:"] {
+        if let Some(i) = text.rfind(marker) {
+            if text.contains("以下是同一会话") || text.contains("近期上下文") || marker.starts_with("Latest") {
+                return text[i + marker.len()..].trim().to_string();
+            }
+        }
+    }
+    text.to_string()
+}
+
+#[cfg(test)]
+mod strip_wrapper_tests {
+    use super::strip_injected_context_wrapper;
+    #[test]
+    fn strips_chinese_context_wrapper() {
+        let input = "以下是同一会话中的近期上下文，请承接语境继续回复用户最新问题：\n用户: Hello\n\n用户最新问题：Ce Panel er jonno kaj lago.";
+        assert_eq!(strip_injected_context_wrapper(input), "Ce Panel er jonno kaj lago.");
+        assert_eq!(strip_injected_context_wrapper("plain"), "plain");
+    }
+}
+
 #[tauri::command]
 async fn send_direct_message(
   app: AppHandle,
@@ -607,6 +630,8 @@ async fn send_direct_message(
   if webview.label() != "manager" {
     return Err("仅账号管理页可以发送单聊消息".to_string());
   }
+  // v1.0.6: strip injected Chinese context wrapper before sending.
+  let content = strip_injected_context_wrapper(&content);
   mgr
     .send_direct_message(&app, &provider_id, &uuid, &content, attachments)
     .await

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6 — 2026-12-30
+
+- Chat window Minimize/Maximize/Close act on pointerdown so native webview overlays cannot make them appear dead; minimize dock and controls are visible in both light and dark themes.
+- Maximize is true full-screen (100vw/100vh) with the ID bar on top; Restore and dock click return to the default window.
+- Injected Chinese context wrapper is stripped before sending and hidden in rendered/copied messages; only the latest question remains, English only.
+
 ## 1.0.5 — 2026-12-30
 
 - New: All Command (top bar, CE Hub Quick Actions, and Settings beside Compare). Like Compare: every Muse / AI agent account is listed with a checkbox, select one or many or Select All, write one command in the box below, and Send Command delivers it to every selected account chat box. Sent/Failed is shown per account; accounts that are not signed in or do not support direct send are listed with the reason and cannot be selected.
