@@ -19125,6 +19125,7 @@ html[data-theme="dark"] .pool-warn-hint {
 .ce-chat-window-dot.is-active{background:#ea580c}
 .ce-chat-window-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ce-chat-window-provider{font-size:11px;opacity:.65;white-space:nowrap}
+.ce-chat-window-id{font-size:11px;opacity:.55;white-space:nowrap}
 .ce-chat-window-controls{margin-left:auto;display:flex;gap:2px}
 .ce-chat-window-controls button{width:34px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
 .ce-chat-window-controls button:hover{background:rgba(127,127,127,.25)}

@@ -601,7 +601,7 @@ async function refreshProxyHealth(providerId: ProviderId): Promise<void> {
 
 const ICON_PROXY_STATUS = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M2.3 8h11.4"/><path d="M8 2a8.6 8.6 0 0 1 2.4 6A8.6 8.6 0 0 1 8 14a8.6 8.6 0 0 1-2.4-6A8.6 8.6 0 0 1 8 2z"/></svg>`;
 
-type SettingsTab = "general" | "appearance" | "automation" | "broadcast" | "compare" | "notifications" | "computer" | "mcp" | "gateway" | "integrations" | "network";
+type SettingsTab = "general" | "appearance" | "automation" | "broadcast" | "compare" | "allcommand" | "notifications" | "computer" | "mcp" | "gateway" | "integrations" | "network";
 
 const BROADCAST_PROMPT_STORAGE_KEY = "diehao_broadcast_prompt";
 const BROADCAST_CHANNEL_STORAGE_KEY = "diehao_broadcast_channel";
@@ -848,6 +848,10 @@ type ModalMode =
       compareSending?: boolean;
       compareStartedAtMs?: number;
       compareResults?: Record<string, { status: string; error?: string }>;
+      allCommandPrompt: string;
+      allCommandSelected: string[];
+      allCommandSending?: boolean;
+      allCommandResults?: Record<string, { status: string; error?: string }>;
       cuEnabledDraft: boolean;
       cuApprovalModeDraft: ComputerUseApprovalMode;
       cuMaxStepsDraft: number;
@@ -3878,7 +3882,7 @@ function renderChatWindows(state: ManagerSnapshot): string {
         aria-label="${escapeHtml(title)} chat window">
         <header class="ce-chat-window-bar" data-chatwin-drag="${escapeHtml(chatWindowKey(w))}">
           <span class="ce-chat-window-dot ${isActive ? "is-active" : ""}"></span>
-          <span class="ce-chat-window-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+          <span class="ce-chat-window-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span><span class="ce-chat-window-id">${escapeHtml(w.providerId)} · ${escapeHtml(w.uuid.slice(0,8))}</span>
           <span class="ce-chat-window-provider">${escapeHtml(prov ? localizeProviderShortName(prov) : w.providerId)}</span>
           <span class="ce-chat-window-controls">
             <button type="button" data-chatwin-min="${escapeHtml(chatWindowKey(w))}" title="Minimize" aria-label="Minimize chat window"><span class="ce-chatwin-btn-label">Minimize</span>${ICON_WIN_MIN}</button>
@@ -3896,7 +3900,7 @@ function renderChatWindows(state: ManagerSnapshot): string {
         .map((w) => {
           const acc = state.accounts.find((a) => a.providerId === w.providerId && a.uuid === w.uuid);
           const title = acc ? localizeAccountAlias(acc.alias) : w.uuid;
-          return `<button type="button" class="ce-chat-window-dock-item" data-chatwin-restore="${escapeHtml(chatWindowKey(w))}" title="Restore ${escapeHtml(title)} chat window"><span class="ce-chat-window-dot"></span>${escapeHtml(title)}</button>`;
+          return `<button type="button" class="ce-chat-window-dock-item" data-chatwin-restore="${escapeHtml(chatWindowKey(w))}" title="Restore ${escapeHtml(title)} chat window to default window"><span class="ce-chat-window-dot"></span>${escapeHtml(title)} <small>${escapeHtml(w.providerId)} · ${escapeHtml(w.uuid.slice(0,8))}</small></button>`;
         })
         .join("")}</div>`
     : "";
@@ -3961,6 +3965,11 @@ function bindChatWindowEventsOnce(): void {
     if (restoreBtn) {
       const w = findChatWindowByKey(restoreBtn.dataset.chatwinRestore || "");
       if (w) {
+        // v1.0.5: clicking the bottom dock item returns the chat box to
+        // its default/normal window (not full-screen), under its bar.
+        if (w.maximized && w.prevRect) Object.assign(w, w.prevRect);
+        w.maximized = false;
+        w.prevRect = null;
         w.minimized = false;
         w.z = ++chatWindowZCounter;
         syncChatWindowsToBackend(true);
@@ -7530,6 +7539,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           <button class="lg-topbar-chip ${desktopTab === "chats" ? "active" : ""}" data-desktop-tab="chats" type="button">Chats</button>
           <button class="lg-topbar-chip" data-open-settings-tab="broadcast" type="button">Broadcast</button>
           <button class="lg-topbar-chip" data-open-settings-tab="compare" type="button">Compare</button>
+          <button class="lg-topbar-chip" data-open-settings-tab="allcommand" type="button">All Command</button>
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
           <button class="lg-topbar-chip ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${tHtml("代理池")}</button>
           <button class="lg-topbar-chip ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${tHtml("笔记本")}</button>
@@ -7887,6 +7897,7 @@ function renderCeHub(state: ManagerSnapshot): string {
       <button data-desktop-quick-action="custom-provider" type="button"><b>＋</b><span>Add Custom Provider</span></button>
       <button data-open-settings-tab="broadcast" type="button"><b>◎</b><span>Broadcast</span></button>
       <button data-open-settings-tab="compare" type="button"><b>◫</b><span>Compare</span></button>
+      <button data-open-settings-tab="allcommand" type="button"><b>⌘</b><span>All Command</span></button>
       <button data-ce-action="command" type="button"><b>⌘K</b><span>Command</span></button>
       <button data-ce-action="pin" type="button"><b>🔒</b><span>Privacy Lock</span></button>
       <button data-ce-action="notes" type="button"><b>✎</b><span>Global Notebook</span></button>
@@ -12899,6 +12910,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       { id: "automation", label: t("智能与保活") },
       { id: "broadcast" as const, label: t("一键群发") },
       { id: "compare" as const, label: "Compare" },
+      { id: "allcommand" as const, label: "All Command" },
       { id: "notifications", label: t("消息提醒") },
       ...(!isMobile
         ? [
@@ -13700,6 +13712,56 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="modal-hint">Replies appear as each account answers. Use Refresh replies to update.</div>
     `;
 
+
+    const allCommandAccounts = [
+      ...state.accounts.map((a) => {
+        const prov = state.providers.find((pr) => pr.id === a.providerId);
+        const supported = (BROADCAST_PROTOCOL_PROVIDERS as readonly string[]).includes(a.providerId);
+        const signedIn = a.authState === "authenticated";
+        return { key: `${a.providerId}:${a.uuid}`, providerId: a.providerId as string, uuid: a.uuid,
+          label: `${prov ? localizeProviderShortName(prov) : a.providerId} · ${a.alias || a.uuid}`,
+          sendable: supported && signedIn,
+          reason: !signedIn ? "not signed in" : !supported ? "direct send not supported" : "" };
+      }),
+      ...(state.externalAgents ?? []).map((e) => ({
+        key: `${e.kind === "openai_api" ? "api" : "cli"}:${e.id}`,
+        providerId: e.kind === "openai_api" ? "api" : "cli", uuid: e.id,
+        label: `AI Agent · ${e.name || e.id}`, sendable: true, reason: "",
+      })),
+    ];
+    const allCommandSelectedSet = new Set(modal.allCommandSelected);
+    const allCommandSending = Boolean(modal.allCommandSending);
+    const allCommandResults = modal.allCommandResults ?? {};
+    const allCommandSendableKeys = allCommandAccounts.filter((i) => i.sendable).map((i) => i.key);
+    const allCommandTabHtml = `
+      <div class="appearance-section">
+        <div class="modal-desc">All Command: select one, two, three or all Muse / AI agent accounts, write one command below, and send it to every selected account chat box. Each agent then works on it in its own chat.</div>
+        <div style="display:flex;gap:8px;margin:8px 0;">
+          <button id="modal-allcommand-select-all-btn" class="btn" type="button" ${allCommandSending ? "disabled" : ""}>Select All</button>
+          <button id="modal-allcommand-clear-btn" class="btn" type="button" ${allCommandSending ? "disabled" : ""}>Clear</button>
+          <span class="modal-hint">${allCommandSelectedSet.size} selected · ${allCommandSendableKeys.length} sendable of ${allCommandAccounts.length} accounts</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;margin:8px 0;max-height:320px;overflow:auto;">
+          ${allCommandAccounts.length === 0 ? `<div class="modal-hint">No accounts yet. Add and sign in to an account first.</div>` : allCommandAccounts.map((item) => {
+            const r = allCommandResults[item.key];
+            const status = r ? (r.status === "sent" ? "Sent ✓" : `Failed: ${r.error ?? "send failed"}`) : "";
+            return `<label class="modal-check-row" style="gap:6px;${item.sendable ? "" : "opacity:.55;"}">
+              <input type="checkbox" class="setting-checkbox" data-allcommand-account="${escapeHtml(item.key)}" ${allCommandSelectedSet.has(item.key) ? "checked" : ""} ${allCommandSending || !item.sendable ? "disabled" : ""} />
+              <span>${escapeHtml(item.label)}${item.reason ? ` <small>(${escapeHtml(item.reason)})</small>` : ""}${status ? ` <small>${escapeHtml(status)}</small>` : ""}</span>
+            </label>`;
+          }).join("")}
+        </div>
+        <textarea id="modal-allcommand-prompt" class="modal-input" rows="4" style="width:100%;resize:vertical;" placeholder="Command to send to selected accounts..." ${allCommandSending ? "disabled" : ""}>${escapeHtml(modal.allCommandPrompt)}</textarea>
+        <div class="broadcast-send-actions" style="margin-top:8px;">
+          <button id="modal-allcommand-send-btn" class="btn primary" type="button" ${allCommandSending || allCommandSelectedSet.size < 1 || !modal.allCommandPrompt.trim() ? "disabled" : ""}>
+            ${allCommandSending ? "Sending..." : `Send Command (${allCommandSelectedSet.size} accounts)`}
+          </button>
+        </div>
+        ${allCommandSelectedSet.size < 1 ? `<div class="modal-hint">Select at least one account.</div>` : ""}
+      </div>
+      <div class="modal-hint">Sent / Failed is shown per account above. Replies appear in each account chat box.</div>
+    `;
+
     const macPermsHtml =
       !isMobile && state.platform === "macos"
         ? `
@@ -14095,6 +14157,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         ? broadcastTabHtml
         : activeTab === "compare"
         ? compareTabHtml
+        : activeTab === "allcommand"
+        ? allCommandTabHtml
         : activeTab === "notifications"
         ? notificationsTabHtml
         : activeTab === "computer" && !isMobile
@@ -26384,6 +26448,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       compareSending: false,
       compareStartedAtMs: 0,
       compareResults: {},
+      allCommandPrompt: "",
+      allCommandSelected: [],
+      allCommandSending: false,
+      allCommandResults: {},
       cuEnabledDraft: Boolean(cu?.enabled),
       cuApprovalModeDraft: cu?.approvalMode ?? "auto_gui_ask_shell",
       cuMaxStepsDraft: cu?.maxSteps ?? 0,
@@ -31300,6 +31368,63 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       }));
     } finally {
       currentModal.compareSending = false;
+      if (modal === currentModal) render();
+    }
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-allcommand-account]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (modal.kind !== "settings") return;
+      const key = cb.dataset.allcommandAccount || "";
+      const set = new Set(modal.allCommandSelected);
+      if (cb.checked) set.add(key); else set.delete(key);
+      modal.allCommandSelected = [...set];
+      render();
+    });
+  });
+  document.querySelector<HTMLButtonElement>("#modal-allcommand-select-all-btn")?.addEventListener("click", () => {
+    if (modal.kind !== "settings" || !snapshot) return;
+    modal.allCommandSelected = [
+      ...snapshot.accounts.filter((a) => a.authState === "authenticated" && (BROADCAST_PROTOCOL_PROVIDERS as readonly string[]).includes(a.providerId)).map((a) => `${a.providerId}:${a.uuid}`),
+      ...(snapshot.externalAgents ?? []).map((e) => `${e.kind === "openai_api" ? "api" : "cli"}:${e.id}`),
+    ];
+    render();
+  });
+  document.querySelector<HTMLButtonElement>("#modal-allcommand-clear-btn")?.addEventListener("click", () => {
+    if (modal.kind !== "settings") return;
+    modal.allCommandSelected = [];
+    render();
+  });
+  document.querySelector<HTMLTextAreaElement>("#modal-allcommand-prompt")?.addEventListener("input", (ev) => {
+    if (modal.kind !== "settings") return;
+    modal.allCommandPrompt = (ev.currentTarget as HTMLTextAreaElement).value;
+    const btn = document.querySelector<HTMLButtonElement>("#modal-allcommand-send-btn");
+    if (btn) btn.disabled = Boolean(modal.allCommandSending) || modal.allCommandSelected.length < 1 || !modal.allCommandPrompt.trim();
+  });
+  document.querySelector<HTMLButtonElement>("#modal-allcommand-send-btn")?.addEventListener("click", async () => {
+    const currentModal = modal;
+    if (currentModal.kind !== "settings" || currentModal.allCommandSending || !snapshot) return;
+    const content = currentModal.allCommandPrompt.trim();
+    const targets = currentModal.allCommandSelected.map((key) => {
+      const [providerId, ...rest] = key.split(":");
+      return { key, providerId, uuid: rest.join(":") };
+    }).filter((t) => t.providerId && t.uuid);
+    if (!content || targets.length < 1) return;
+    currentModal.allCommandSending = true;
+    currentModal.allCommandResults = {};
+    render();
+    try {
+      await Promise.all(targets.map(async (t) => {
+        try {
+          snapshot = await invoke<ManagerSnapshot>("send_direct_message", { providerId: t.providerId, uuid: t.uuid, content });
+          currentModal.allCommandResults = { ...currentModal.allCommandResults, [t.key]: { status: "sent" } };
+        } catch (err) {
+          currentModal.allCommandResults = { ...currentModal.allCommandResults, [t.key]: { status: "error", error: String(err) } };
+        }
+        if (modal === currentModal) render();
+      }));
+    } finally {
+      currentModal.allCommandSending = false;
       if (modal === currentModal) render();
     }
   });

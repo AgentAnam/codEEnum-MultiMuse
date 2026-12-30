@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5 — 2026-12-30
+
+- New: All Command (top bar, CE Hub Quick Actions, and Settings beside Compare). Like Compare: every Muse / AI agent account is listed with a checkbox, select one or many or Select All, write one command in the box below, and Send Command delivers it to every selected account chat box. Sent/Failed is shown per account; accounts that are not signed in or do not support direct send are listed with the reason and cannot be selected.
+- Chat windows: the bar above each chat box shows the account ID with Minimize / Maximize / Close. Opening another account leaves the previous chat box in its normal/default window. Maximize makes it full screen with the bar on top; minimize sends the chat box with its ID to the bottom dock; clicking the bottom item returns it to the default window.
+
 ## 1.0.4 — 2026-12-30
 
 - Fix: Meta Accounts Center still Chinese in 1.0.3. Meta account language can be server-side, so locale parameter + one cookie reload was not enough. Now: locale/hl/lang English parameters, Chinese locale cookies cleared and English cookies set on all Meta domains, up to 2 guarded reloads, and an in-page English translation fallback for known Accounts Center labels so the visible UI is English. Also fixed a popup bug where an already-English Accounts Center URL fell back to about:blank. If some deep page still shows Chinese, change the account language once inside Meta Account settings; the main labels are translated in-app.
