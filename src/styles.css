@@ -19162,3 +19162,5 @@ html[data-theme="dark"] .pool-warn-hint {
 .ce-chat-window-controls button{pointer-events:auto;cursor:pointer}
 .ce-chat-window-dock{z-index:320}
 .ce-update-chip{font-weight:700}
+
+.wx-chat-avatar{background:linear-gradient(135deg,#0ea5e9,#2563eb 45%,#ea580c);color:#fff;box-shadow:0 4px 14px rgba(234,88,12,.35);border-radius:14px}

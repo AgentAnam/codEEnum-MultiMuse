@@ -5108,11 +5108,7 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
           : ""
       }`
     : `<div class="wx-quota-popover-fallback">${escapeHtml(tBackend(acc.quotaText || ""))}</div>`;
-  const accountEmail = resolveAccountEmail(acc);
-
-  const aliasDisplay = localizeAccountAlias(acc.alias);
-  const showEmail =
-    accountEmail && accountEmail.trim().toLowerCase() !== aliasDisplay.trim().toLowerCase();
+  const aliasDisplay = localizeAccountAlias(acc.alias).split("@")[0];
   const nextHtml = `
     <div class="wx-quota-popover-head">
       <div class="wx-quota-popover-title-wrap">
@@ -5121,7 +5117,7 @@ function showQuotaHoverPopover(stripEl: HTMLElement, fromRerender = false): void
       </div>
       <span class="wx-quota-popover-badge ${badgeTone}"><i></i>${escapeHtml(badgeText)}</span>
     </div>
-    ${showEmail ? `<div class="wx-quota-popover-email" title="${escapeHtml(accountEmail)}">${escapeHtml(accountEmail)}</div>` : ""}
+    
     <div class="wx-quota-popover-body">${detailHtml}</div>
   `;
 
@@ -7164,7 +7160,7 @@ function bindInlineProxySponsorRoots(): void {
 }
 
 function renderAppLogoSvg(className: string): string {
-  return `<img class="${className}" src="/codeenum-icon.png" alt="codEEnum" />`;
+  return `<img class="${className}" src="/codeenum-multimuse-logo.png" alt="codEEnum Multi Muse" />`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -8276,7 +8272,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
           })()}
           <div class="wx-chat-body">
             <div class="wx-chat-top">
-              <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
+              <span class="wx-chat-name" title="${escapeHtml(localizeAccountAlias(acc.alias))}">${escapeHtml(localizeAccountAlias(acc.alias).split("@")[0])}</span>
               ${acc.groupName ? `<span class="wx-group-pill" title="${escapeHtml(acc.groupName)}">${escapeHtml(acc.groupName)}</span>` : ""}
               ${renderVideoCooldownPillHtml(acc)}
               <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡协议") : t(" · 网页")}</span>
@@ -17600,7 +17596,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
           })()}
           <div class="wx-chat-body">
             <div class="wx-chat-top">
-              <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
+              <span class="wx-chat-name" title="${escapeHtml(localizeAccountAlias(acc.alias))}">${escapeHtml(localizeAccountAlias(acc.alias).split("@")[0])}</span>
               ${acc.groupName ? `<span class="wx-group-pill" title="${escapeHtml(acc.groupName)}">${escapeHtml(acc.groupName)}</span>` : ""}
               ${renderVideoCooldownPillHtml(acc)}
               <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡协议") : t(" · 网页")}</span>
