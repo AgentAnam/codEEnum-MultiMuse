@@ -6,9 +6,11 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 
 ## Features
 
-- **CE Hub / CE Workspace** — dashboard with account/provider/category/group-chat counts, accounts grouped by category, Quick Actions (Add, Broadcast, Compare, Command, Privacy Lock, Global Notebook, Contacts, Proxies), and an AI Platforms grid with per-platform add and account/signed-in counts. Click an account to open or switch to it. Brand badges show on CE Hub accounts.
+- **CE Hub / CE Workspace** — dashboard with account/provider/category/group-chat counts, accounts grouped by category, Quick Actions (Add, Broadcast, Compare, All Command, Command, Privacy Lock, Global Notebook, Contacts, Proxies), and an AI Platforms grid with per-platform add and account/signed-in counts. Click an account to open or switch to it. Brand badges show on CE Hub accounts.
 - **Categories** — filter accounts by category (All / each category / Uncategorized / Manage categories) in CE Hub and Chats. Assign a category from the account edit group field.
 - **Broadcast** — send one prompt to all, or selected, signed-in accounts, with target chips, saved + built-in prompt templates, recent-broadcast history with Reuse, progress and errors.
+- **All Command** — one click on the top-bar / CE Hub **All Command** button opens it directly: select one, many, or Select All Muse / AI agent accounts, write one command, and Send Command delivers it to every selected account chat box, with Sent/Failed shown per account.
+- **Multi-chat windows** — each chat box sits under its own bar showing the account ID with Minimize / Maximize / Close. Opening another account leaves the previous in its normal window; Maximize is full screen with the bar on top; Minimize sends it with its ID to the bottom dock; clicking the dock item returns it to the default window.
 - **Compare** — select 2+ signed-in accounts, send one prompt in parallel, and view replies side by side with status, Refresh, copy reply and Save to Notes. Providers that do not populate direct-chat records may stay on "waiting" even after answering in their webview.
 - **Privacy PIN** — optional app-open lock, 4–12 digits, Argon2id-hashed (PIN itself never stored), 5 failed attempts = 60-second lockout. Change/remove requires the current PIN. The PIN is an app-open gate only — it does **not** encrypt stored account/session data on disk. **If you forget the PIN there is no recovery** — you must delete the app data file `privacy-pin.json` in the app data folder, which also removes the lock; keep a note of your PIN somewhere safe.
 - **Providers** — selectable Muse, ChatGPT, Claude, DeepSeek, Perplexity, Grok, Manus, Gemini, Hark, Cue and Dot accounts, plus **Add Custom Provider** for third-party providers (CE Hub Quick Actions / AI Platforms / + menu). The Xiaodou provider is hidden unless you already have accounts for it, and shows an English name.
@@ -36,7 +38,7 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
    - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.5/codEEnum-MultiMuse-windows-x64-setup.exe)
    - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.5/codEEnum-MultiMuse-android-arm64-debug.apk)
 2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
-   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.1.
+   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.5.
 3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Updates
