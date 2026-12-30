@@ -3738,7 +3738,7 @@ type ChatWindowState = {
   prevRect: { x: number; y: number; width: number; height: number } | null;
   z: number;
 };
-const CHAT_WINDOW_TITLE_H = 38;
+const CHAT_WINDOW_TITLE_H = 44;
 const CHAT_WINDOW_MAX = 12;
 let chatWindows: ChatWindowState[] = [];
 let chatWindowZCounter = 60;
@@ -3750,7 +3750,13 @@ function chatWindowKey(w: Pick<ChatWindowState, "providerId" | "uuid">): string 
 }
 
 function isChatWindowEligible(acc: AccountRecord | undefined): boolean {
-  return Boolean(acc) && !usesNativeDirectStage(acc);
+  // v1.0.3: lightweight/Direct Muse (and Hark) accounts are eligible too.
+  // Their main stage is native, but the chat window shows the real web
+  // chat in its own webview, so switching accounts no longer closes it.
+  // (v1.0.2 excluded them, so the Window button did nothing for Muse.)
+  if (!acc) return false;
+  if (acc.providerId === "cue" || acc.providerId === "dot" || acc.providerId === "gemini") return false;
+  return true;
 }
 
 function openChatWindow(providerId: ProviderId, uuid: string): void {
@@ -3857,9 +3863,9 @@ function renderChatWindows(state: ManagerSnapshot): string {
           <span class="ce-chat-window-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
           <span class="ce-chat-window-provider">${escapeHtml(prov ? localizeProviderShortName(prov) : w.providerId)}</span>
           <span class="ce-chat-window-controls">
-            <button type="button" data-chatwin-min="${escapeHtml(chatWindowKey(w))}" title="Minimize chat window" aria-label="Minimize chat window">${ICON_WIN_MIN}</button>
-            <button type="button" data-chatwin-max="${escapeHtml(chatWindowKey(w))}" title="${w.maximized ? "Restore chat window" : "Maximize chat window"}" aria-label="${w.maximized ? "Restore chat window" : "Maximize chat window"}">${ICON_WIN_MAX}</button>
-            <button type="button" class="is-close" data-chatwin-close="${escapeHtml(chatWindowKey(w))}" title="Close chat window (account stays signed in)" aria-label="Close chat window">${ICON_WIN_CLOSE}</button>
+            <button type="button" data-chatwin-min="${escapeHtml(chatWindowKey(w))}" title="Minimize" aria-label="Minimize chat window"><span class="ce-chatwin-btn-label">Minimize</span>${ICON_WIN_MIN}</button>
+            <button type="button" data-chatwin-max="${escapeHtml(chatWindowKey(w))}" title="${w.maximized ? "Restore chat window" : "Maximize chat window"}" aria-label="${w.maximized ? "Restore chat window" : "Maximize chat window"}"><span class="ce-chatwin-btn-label">${w.maximized ? "Restore" : "Maximize"}</span>${ICON_WIN_MAX}</button>
+            <button type="button" class="is-close" data-chatwin-close="${escapeHtml(chatWindowKey(w))}" title="Close chat window (account stays signed in)" aria-label="Close chat window"><span class="ce-chatwin-btn-label">Close</span>${ICON_WIN_CLOSE}</button>
           </span>
         </header>
         <div class="ce-chat-window-body"></div>
@@ -8252,7 +8258,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
               <span class="wx-chat-preview ${presence.state === "limited" || pageErrInfo.isProxyError ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
               <span class="wx-chat-sub-ops">
                 <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
-                ${lightweight ? "" : `<button class="wx-pin-btn" data-open-chat-window="${escapeHtml(acc.providerId)}:${escapeHtml(acc.uuid)}" title="Open in separate chat window (stays open)" type="button">Window</button>`}
+                ${!isChatWindowEligible(acc) ? "" : `<button class="wx-pin-btn" data-open-chat-window="${escapeHtml(acc.providerId)}:${escapeHtml(acc.uuid)}" title="Open in separate chat window (stays open)" type="button">Window</button>`}
                 <button class="wx-chat-del-btn ${presence.state === "offline" ? "always-show" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>
               </span>
             </div>
@@ -9346,7 +9352,7 @@ function renderDesktopStageArea(
                 ? `<button class="wx-hdr-btn icon-only danger" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-remove-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("移除该账号")}">${ICON_TRASH}</button>`
                 : ""
             }
-            <button class="wx-hdr-btn" data-open-chat-window="${escapeHtml(activeAcc.providerId)}:${escapeHtml(activeAcc.uuid)}" type="button" title="Open in separate chat window (stays open when you switch accounts)">Window</button>
+            <button class="wx-hdr-btn" data-open-chat-window="${escapeHtml(activeAcc.providerId)}:${escapeHtml(activeAcc.uuid)}" type="button" title="Open in separate chat window with Minimize / Maximize / Close (stays open when you switch accounts)">⧉ Window</button>
             <button class="wx-hdr-btn icon-only" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-reload-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("刷新网页")}">${ICON_REFRESH}</button>
             <button id="desktop-drawer-toggle-btn" class="wx-hdr-btn icon-only ${drawerOpen ? "active" : ""}" type="button" title="${drawerOpen ? t("收起详情面板") : t("展开详情面板")}">${ICON_MORE_DOTS}</button>
             ${renderDesktopLeftStageSplitBtn()}

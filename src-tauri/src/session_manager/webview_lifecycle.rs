@@ -39,7 +39,7 @@ impl SessionManager {
             .store
             .accounts
             .iter()
-            .any(|a| a.provider_id == k.provider_id && a.uuid == k.uuid && !Self::uses_native_direct_stage(a))
+            .any(|a| a.provider_id == k.provider_id && a.uuid == k.uuid && Self::can_open_chat_window(a))
         })
         .cloned()
         .collect();
@@ -475,15 +475,50 @@ impl SessionManager {
   }
 
 
-  /// v1.0.2: Meta Accounts Center opened inside an account webview defaulted
-  /// to Chinese. Force English (en_US) for Accounts Center hosts so the page
-  /// opens in English by default, matching the app UI language.
+  /// v1.0.3: accounts that may open in a separate chat window. Lightweight
+  /// (Direct) Muse/Hark accounts count: main stage stays native, the
+  /// window shows the real web chat. v1.0.2 excluded them, so Window did
+  /// nothing for Muse accounts.
+  pub(crate) fn can_open_chat_window(acc: &AccountRecord) -> bool {
+    !acc.provider_id.is_cue() && !acc.provider_id.is_dot() && !acc.provider_id.is_gemini()
+  }
+
+  /// Init script for Accounts Center: Meta ignores ?locale= when the
+  /// account/cookie language is Chinese, so also set the locale cookie
+  /// and reload once (guarded) if the page still is not English.
+  pub(crate) const META_ACCOUNTS_ENGLISH_INIT_JS: &'static str = r#"(() => {
+    try {
+      const host = (location.hostname || '').toLowerCase();
+      if (host !== 'accountscenter.meta.com' && host !== 'accountscenter.facebook.com' && host !== 'auth.meta.com') return;
+      Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
+      Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+      const needsCookie = !/(?:^|;\s*)locale=en_US(?:;|$)/.test(document.cookie || '');
+      if (needsCookie) {
+        const exp = '; max-age=31536000; path=/; SameSite=Lax';
+        document.cookie = 'locale=en_US' + exp;
+        document.cookie = 'locale=en_US; domain=.meta.com' + exp;
+        document.cookie = 'locale=en_US; domain=.facebook.com' + exp;
+      }
+      const lang = (document.documentElement.lang || '').toLowerCase();
+      const url = new URL(location.href);
+      const localeParam = url.searchParams.get('locale');
+      if ((needsCookie || (lang && !lang.startsWith('en')) || localeParam !== 'en_US')
+          && !sessionStorage.getItem('__ceMetaEnglishReload')) {
+        sessionStorage.setItem('__ceMetaEnglishReload', '1');
+        url.searchParams.set('locale', 'en_US');
+        location.replace(url.href);
+      }
+    } catch (_) {}
+  })();"#;
+
+  /// Force English (en_US) for Accounts Center hosts so the page opens in
+  /// English by default, matching the app UI language.
   pub(crate) fn force_english_meta_accounts_url(url: &Url) -> Option<Url> {
     if url.scheme() != "https" {
       return None;
     }
     let host = url.host_str()?.to_ascii_lowercase();
-    if host != "accountscenter.meta.com" && host != "accountscenter.facebook.com" {
+    if host != "accountscenter.meta.com" && host != "accountscenter.facebook.com" && host != "auth.meta.com" {
       return None;
     }
     let current = url
@@ -1149,8 +1184,16 @@ impl SessionManager {
             );
           }
           if Self::uses_native_direct_stage(&acc) {
-            if let Some(entry) = locked.warm_pool.remove(&key) {
-              Self::close_warm_entry(app, entry);
+            // v1.0.3: keep the webview alive if this account is open in a
+            // separate chat window; closing it killed the running chat.
+            let in_chat_window = locked
+              .desktop_extra_webviews
+              .iter()
+              .any(|(ek, ..)| ek == &key);
+            if !in_chat_window {
+              if let Some(entry) = locked.warm_pool.remove(&key) {
+                Self::close_warm_entry(app, entry);
+              }
             }
             let vid = self.view_counter.fetch_add(1, Ordering::SeqCst);
             locked.active_slot = Some(ActiveSessionSlot {
@@ -2092,6 +2135,7 @@ impl SessionManager {
     let alive_popup = Arc::clone(&alive_flag);
     let active_vid_popup = Arc::clone(&self.active_view_id);
     let visible_extra_popup = Arc::clone(&self.visible_extra_view_ids);
+    let profile_dir_for_popup = profile_dir.to_path_buf();
     let mgr_for_popup = Arc::clone(self);
     let app_for_popup = app.clone();
     let spec_for_popup = provider_spec.clone();
@@ -2183,18 +2227,7 @@ impl SessionManager {
     .initialization_script(PROTOCOL_CAPTURE_INIT_JS)
     .initialization_script(desktop_bridge_js.to_string())
     .initialization_script(external_links_script)
-    .initialization_script(
-      r#"(() => {
-        try {
-          const host = (location.hostname || '').toLowerCase();
-          if (host === 'accountscenter.meta.com' || host === 'accountscenter.facebook.com') {
-            Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
-            Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
-            document.documentElement.lang = 'en';
-          }
-        } catch (_) {}
-      })();"#,
-    );
+    .initialization_script(Self::META_ACCOUNTS_ENGLISH_INIT_JS);
 
     if key_for_load.provider_id.is_hark() {
       builder = builder
@@ -2411,10 +2444,12 @@ impl SessionManager {
           "false"
         }
       );
+      let popup_start_url = Self::force_english_meta_accounts_url(&url)
+        .unwrap_or_else(|| "about:blank".parse().expect("valid blank url"));
       let popup_builder = tauri::WebviewWindowBuilder::new(
         &app_for_popup,
         &popup_label,
-        tauri::WebviewUrl::External("about:blank".parse().expect("valid blank url")),
+        tauri::WebviewUrl::External(popup_start_url),
       )
       .disable_drag_drop_handler()
       .window_features(features)
@@ -2424,22 +2459,15 @@ impl SessionManager {
         WEBVIEW_AUTO_APPROVE_WATCHER_JS,
       ))
       .initialization_script(
-        r#"(() => {
-          try {
-            const host = (location.hostname || '').toLowerCase();
-            if (host === 'accountscenter.meta.com' || host === 'accountscenter.facebook.com') {
-              Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
-              Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
-              document.documentElement.lang = 'en';
-            }
-          } catch (_) {}
-        })();"#,
+Self::META_ACCOUNTS_ENGLISH_INIT_JS,
       );
       let popup_builder = if let Some(ref tz_script) = popup_tz_js {
         popup_builder.initialization_script(tz_script)
       } else {
         popup_builder
       };
+      #[cfg(not(target_os = "macos"))]
+      let popup_builder = popup_builder.data_directory(profile_dir_for_popup.clone());
       #[cfg(target_os = "macos")]
       let popup_builder = popup_builder.user_agent(
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
@@ -2482,11 +2510,7 @@ impl SessionManager {
       .on_navigation(move |nav_url| {
         if let Some(english_url) = Self::force_english_meta_accounts_url(nav_url) {
           if let Some(pw) = app_popup_nav.get_webview_window(&popup_label_for_close) {
-            let js = format!(
-              "window.location.replace({});",
-              serde_json::json!(english_url.as_str())
-            );
-            let _ = pw.eval(&js);
+            let _ = pw.navigate(english_url);
           }
           return false;
         }

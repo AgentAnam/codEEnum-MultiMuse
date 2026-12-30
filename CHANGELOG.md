@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 — 2026-12-30
+
+- Fix: multi-chat windows now work for lightweight/Direct Muse accounts (v1.0.2 excluded them, so Window did nothing). Switching to a Direct account no longer closes its chat-window webview.
+- Chat windows show obvious Minimize / Maximize / Close buttons with labels in the window bar.
+- Fix: Meta Accounts Center popup opens in English reliably (English start URL, shared account profile, locale cookie + one guarded reload; Meta ignored the locale parameter alone).
+- Fix: top title bar overlap — brand/title/nav/controls no longer overlap; title hides on narrower windows.
+
 ## 1.0.2 — 2026-12-30
 
 - Multi-chat windows (desktop): multiple account chats can stay open at the same time in separate movable windows with minimize, maximize/restore, close, drag and resize. Opening another account no longer closes the previous one — the account you leave stays open in its own window so running text/work continues. Use the **Window** button on an account row or in the stage header to open any webview account in a window; minimized windows sit in a dock at the bottom-left. Closing a window only hides it; the account stays signed in. Native-protocol (lightweight) accounts keep using the main stage and cannot be windowed.

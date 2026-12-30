@@ -19134,3 +19134,21 @@ html[data-theme="dark"] .pool-warn-hint {
 .ce-chat-window-resize::after{content:"";position:absolute;right:5px;bottom:5px;width:9px;height:9px;border-right:2px solid rgba(234,88,12,.8);border-bottom:2px solid rgba(234,88,12,.8);border-bottom-right-radius:3px}
 .ce-chat-window-dock{position:fixed;left:12px;bottom:12px;z-index:90;display:flex;gap:8px;flex-wrap:wrap;max-width:70vw}
 .ce-chat-window-dock-item{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;border:1px solid rgba(234,88,12,.5);background:var(--wx-panel-bg,#171a21);color:inherit;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12px}
+
+/* v1.0.3 title bar overlap fix: brand/title/nav/controls never overlap */
+.glass-topbar{overflow:hidden}
+.glass-topbar-left{flex:1 1 auto;min-width:0;overflow:hidden}
+.glass-topbar-brand-img{width:28px;height:28px;flex:0 0 auto}
+.glass-topbar-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-topbar-nav-chips{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden}
+.lg-topbar-chip{flex:0 0 auto}
+.glass-topbar-right{flex:0 0 auto;margin-left:auto}
+.wx-win-controls{flex:0 0 auto}
+@media (max-width:1500px){.glass-topbar-title{display:none}}
+@media (max-width:1180px){.glass-cmd-pill{display:none}}
+
+/* v1.0.3 obvious chat-window controls */
+.ce-chat-window-bar{height:44px;flex-basis:44px}
+.ce-chat-window-controls button{width:auto;min-width:44px;height:32px;padding:0 10px;display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(234,88,12,.55);border-radius:9px;background:rgba(234,88,12,.14);font-size:12px;font-weight:700}
+.ce-chatwin-btn-label{white-space:nowrap}
+@media (max-width:900px){.ce-chatwin-btn-label{display:none}.ce-chat-window-controls button{min-width:38px;padding:0 8px}}
