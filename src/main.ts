@@ -4042,6 +4042,23 @@ function bindChatWindowEventsOnce(): void {
     document.addEventListener("pointerup", onUp);
   });
   window.addEventListener("resize", () => syncChatWindowsToBackend());
+  // v1.0.6 previous/native idea: double-click title bar toggles
+  // maximize (like upstream main window), Esc restores from full-screen.
+  document.addEventListener("dblclick", (ev) => {
+    const target = ev.target as HTMLElement | null;
+    const bar = target?.closest<HTMLElement>("[data-chatwin-drag]");
+    if (!bar || target?.closest("button")) return;
+    const btn = bar.querySelector<HTMLElement>("[data-chatwin-max]");
+    btn?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    const w = [...chatWindows].reverse().find((x) => x.maximized && !x.minimized);
+    if (!w) return;
+    if (w.prevRect) Object.assign(w, w.prevRect);
+    w.maximized = false; w.prevRect = null;
+    syncChatWindowsToBackend(true); rerenderPreservingScroll();
+  });
 }
 type DesktopSplitViewMode = "both" | "left" | "right";
 let desktopSplitViewMode: DesktopSplitViewMode = (() => {
