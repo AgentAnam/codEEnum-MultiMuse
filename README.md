@@ -2,7 +2,7 @@
 
 Your information, without limits. Manage multiple Muse accounts in isolated sessions — Windows + Android, by codEEnum.
 
-> Status: 1.0.6 (2026-12-30). English UI. GitHub Release v1.0.6 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
+> Status: 1.0.7 (2026-12-30). English UI. GitHub Release v1.0.7 is published with Windows exe and Android APK assets. Updates, when published, come only from codEEnum releases: https://github.com/AgentAnam/codEEnum-MultiMuse/releases
 
 ## Features
 
@@ -34,11 +34,11 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 
 ## Install
 
-1. Download from the published release: [codEEnum Multi Muse 1.0.6](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.6)
-   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.6/codEEnum-MultiMuse-windows-x64-setup.exe)
-   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.6/codEEnum-MultiMuse-android-arm64-debug.apk)
+1. Download from the published release: [codEEnum Multi Muse 1.0.7](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/tag/v1.0.7)
+   - Windows x64: [codEEnum-MultiMuse-windows-x64-setup.exe](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.7/codEEnum-MultiMuse-windows-x64-setup.exe)
+   - Android arm64: [codEEnum-MultiMuse-android-arm64-debug.apk](https://github.com/AgentAnam/codEEnum-MultiMuse/releases/download/v1.0.7/codEEnum-MultiMuse-android-arm64-debug.apk)
 2. Verify the SHA-256 before installing (Windows `Get-FileHash`, Android `sha256sum`):
-   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.6.
+   - SHA-256 hashes are listed in the GitHub Release notes for v1.0.7.
 3. Windows: run the setup exe and follow the installer — it installs into a **codEEnum Multi Muse** folder (fixed in beta.3; the old Diehao folder name is migrated automatically). Android: open the APK and allow install if prompted.
 
 ## Updates
@@ -49,7 +49,7 @@ Your information, without limits. Manage multiple Muse accounts in isolated sess
 
 ## Runtime testing note
 
-Beta.8 and beta.9 were tested OK with no visual issue found. Gemini, updater and multi-chat window runtime behaviour on 1.0.6 has not been separately device-tested yet. The Android APK is debug-signed (see Requirements above).
+Beta.8 and beta.9 were tested OK with no visual issue found. Gemini, updater and multi-chat window runtime behaviour on 1.0.7 has not been separately device-tested yet. The Android APK is debug-signed (see Requirements above).
 
 ## Build
 

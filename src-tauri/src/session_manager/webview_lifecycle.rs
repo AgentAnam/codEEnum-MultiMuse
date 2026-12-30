@@ -619,6 +619,14 @@ impl SessionManager {
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', startTranslate);
       } else startTranslate();
+      // v1.0.7: React re-renders can restore Chinese labels after load;
+      // keep translating for the first minute.
+      let __ceTicks = 0;
+      const __ceTimer = setInterval(() => {
+        __ceTicks += 1;
+        try { translateNode(document.body); } catch (_) {}
+        if (__ceTicks > 30) clearInterval(__ceTimer);
+      }, 2000);
     } catch (_) {}
   })();"#;
 
@@ -2142,7 +2150,7 @@ impl SessionManager {
   #[cfg(desktop)]
   pub(super) fn format_popup_title(url: &Url) -> String {
     match url.host_str() {
-      Some(host) if Self::is_probable_auth_popup_url(url) => format!("登录认证 · {host}"),
+      Some(host) if Self::is_probable_auth_popup_url(url) => format!("Sign-in · {host}"),
       Some(host) => host.to_string(),
       None => "新窗口".to_string(),
     }
@@ -2626,6 +2634,9 @@ Self::META_ACCOUNTS_ENGLISH_INIT_JS,
               }
             );
             let _ = win.eval(&sync_js);
+            // v1.0.7: init script alone did not translate the popup in
+            // v1.0.6; re-run English forcing after load finishes.
+            let _ = win.eval(Self::META_ACCOUNTS_ENGLISH_INIT_JS);
           }
         }
       })

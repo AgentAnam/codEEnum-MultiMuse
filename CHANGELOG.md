@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7 — 2026-12-30
+
+- Fix: maximize full screen but chat content stayed narrow with a big blank side. Native chat-window webview bounds are now always re-applied (layout cache bypassed) with a page resize nudge, and the frontend re-syncs bounds after maximize/restore/minimize so the webview viewport really resizes.
+- Fix: chat bar/dock/lists still showed the full account email. Account email is now hidden everywhere; only the account name/ID shows.
+- Fix: Meta Accounts Center still Chinese in 1.0.6. English forcing now also re-runs after popup page load finishes and keeps translating known labels for the first minute (React re-renders restored Chinese); popup title is English. Honest limit: Meta account language is server-side; if a deep page still shows Chinese, change Language once in Meta Account settings — main labels are translated in-app.
+
 ## 1.0.6 — 2026-12-30
 
 - Chat window Minimize/Maximize/Close act on pointerdown so native webview overlays cannot make them appear dead; minimize dock and controls are visible in both light and dark themes.

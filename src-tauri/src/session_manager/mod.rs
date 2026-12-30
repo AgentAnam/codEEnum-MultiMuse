@@ -4510,15 +4510,19 @@ impl SessionManager {
           if locked.should_apply_extra_zoom(&entry.webview_label, target_zoom, base_zoom) {
             let _ = wv.set_zoom(target_zoom);
           }
-          if locked.should_apply_webview_bounds(&entry.webview_label, rect) {
-            let _ = wv.set_bounds(tauri::Rect {
-              position: tauri::PhysicalPosition::new(rect.0, rect.1).into(),
-              size: tauri::PhysicalSize::new(rect.2, rect.3).into(),
-            });
-            #[cfg(target_os = "macos")]
-            platform::apply_macos_webview_bottom_corners(&wv, 14.0);
-            let _ = wv.show();
-          }
+          // v1.0.7: always re-apply extra (chat-window) bounds, bypassing
+          // the layout cache, and nudge the page resize event. Maximizing
+          // previously left the native webview viewport at its old size
+          // (full-screen bar, narrow content, big blank side).
+          let _ = locked.should_apply_webview_bounds(&entry.webview_label, rect);
+          let _ = wv.set_bounds(tauri::Rect {
+            position: tauri::PhysicalPosition::new(rect.0, rect.1).into(),
+            size: tauri::PhysicalSize::new(rect.2, rect.3).into(),
+          });
+          #[cfg(target_os = "macos")]
+          platform::apply_macos_webview_bottom_corners(&wv, 14.0);
+          let _ = wv.show();
+          let _ = wv.eval("try{window.dispatchEvent(new Event('resize'))}catch(_){}");
           platform::raise_desktop_webview_to_front(&wv);
           Self::set_right_webview_input_frozen(&wv, false);
         }

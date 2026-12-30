@@ -44,6 +44,9 @@ function localizeAccountAlias(alias: string | null | undefined): string {
   if (placeholders[clean]) return placeholders[clean];
   const numbered = clean.match(/^(?:账号|账户)\s*(\d+)$/);
   if (numbered) return `Account ${numbered[1]}`;
+  // v1.0.7: hide account email everywhere (chat bar, dock, lists):
+  // show account name/ID only, never the full email address.
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return clean.split("@")[0];
   return alias ?? "";
 }
 
@@ -3857,6 +3860,16 @@ function syncChatWindowsToBackend(immediate = false): void {
   if (chatWindowSyncRaf === null) chatWindowSyncRaf = requestAnimationFrame(push);
 }
 
+// v1.0.7: native webview sometimes kept its old viewport after
+// maximize/restore (big blank side). Force backend re-apply a few
+// times after the DOM rect settles.
+function resyncChatWindowsSoon(): void {
+  syncChatWindowsToBackend(true);
+  for (const ms of [80, 250, 600]) {
+    setTimeout(() => { lastChatWindowSyncKey = ""; syncChatWindowsToBackend(true); }, ms);
+  }
+}
+
 function pruneChatWindows(state: ManagerSnapshot): void {
   if (chatWindows.length === 0) return;
   const before = chatWindows.length;
@@ -3952,7 +3965,7 @@ function bindChatWindowEventsOnce(): void {
     const minBtn = target.closest<HTMLElement>("[data-chatwin-min]");
     if (minBtn) {
       const w = findChatWindowByKey(minBtn.dataset.chatwinMin || "");
-      if (w) { w.minimized = true; syncChatWindowsToBackend(true); rerenderPreservingScroll(); }
+      if (w) { w.minimized = true; rerenderPreservingScroll(); resyncChatWindowsSoon(); }
       return;
     }
     const maxBtn = target.closest<HTMLElement>("[data-chatwin-max]");
@@ -3972,8 +3985,8 @@ function bindChatWindowEventsOnce(): void {
           w.maximized = true;
         }
         w.z = ++chatWindowZCounter;
-        syncChatWindowsToBackend(true);
         rerenderPreservingScroll();
+        resyncChatWindowsSoon();
       }
       return;
     }
@@ -3994,8 +4007,8 @@ function bindChatWindowEventsOnce(): void {
         w.prevRect = null;
         w.minimized = false;
         w.z = ++chatWindowZCounter;
-        syncChatWindowsToBackend(true);
         rerenderPreservingScroll();
+        resyncChatWindowsSoon();
       }
     }
   });
@@ -4057,7 +4070,7 @@ function bindChatWindowEventsOnce(): void {
     if (!w) return;
     if (w.prevRect) Object.assign(w, w.prevRect);
     w.maximized = false; w.prevRect = null;
-    syncChatWindowsToBackend(true); rerenderPreservingScroll();
+    rerenderPreservingScroll(); resyncChatWindowsSoon();
   });
 }
 type DesktopSplitViewMode = "both" | "left" | "right";
