@@ -2920,3 +2920,22 @@
 
     let _ = std::fs::remove_dir_all(&temp_dir);
   }
+
+  #[test]
+  fn meta_accounts_center_forces_english_locale() {
+    let plain = Url::parse("https://accountscenter.meta.com/").unwrap();
+    let rewritten = SessionManager::force_english_meta_accounts_url(&plain).unwrap();
+    assert_eq!(rewritten.as_str(), "https://accountscenter.meta.com/?locale=en_US");
+
+    let chinese = Url::parse("https://accountscenter.meta.com/?locale=zh_TW&x=1").unwrap();
+    let rewritten = SessionManager::force_english_meta_accounts_url(&chinese).unwrap();
+    assert!(rewritten.as_str().contains("locale=en_US"));
+    assert!(rewritten.as_str().contains("x=1"));
+    assert!(!rewritten.as_str().contains("zh_TW"));
+
+    let english = Url::parse("https://accountscenter.meta.com/?locale=en_US").unwrap();
+    assert!(SessionManager::force_english_meta_accounts_url(&english).is_none());
+
+    let other = Url::parse("https://muse.ai/").unwrap();
+    assert!(SessionManager::force_english_meta_accounts_url(&other).is_none());
+  }

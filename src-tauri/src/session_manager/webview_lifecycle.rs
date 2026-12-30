@@ -474,6 +474,42 @@ impl SessionManager {
     Self::snapshot_from_locked(&locked)
   }
 
+
+  /// v1.0.2: Meta Accounts Center opened inside an account webview defaulted
+  /// to Chinese. Force English (en_US) for Accounts Center hosts so the page
+  /// opens in English by default, matching the app UI language.
+  pub(crate) fn force_english_meta_accounts_url(url: &Url) -> Option<Url> {
+    if url.scheme() != "https" {
+      return None;
+    }
+    let host = url.host_str()?.to_ascii_lowercase();
+    if host != "accountscenter.meta.com" && host != "accountscenter.facebook.com" {
+      return None;
+    }
+    let current = url
+      .query_pairs()
+      .find(|(k, _)| k == "locale")
+      .map(|(_, v)| v.into_owned());
+    if current.as_deref() == Some("en_US") {
+      return None;
+    }
+    let mut next = url.clone();
+    let pairs: Vec<(String, String)> = url
+      .query_pairs()
+      .filter(|(k, _)| k != "locale")
+      .map(|(k, v)| (k.into_owned(), v.into_owned()))
+      .collect();
+    {
+      let mut q = next.query_pairs_mut();
+      q.clear();
+      for (k, v) in &pairs {
+        q.append_pair(k, v);
+      }
+      q.append_pair("locale", "en_US");
+    }
+    Some(next)
+  }
+
   pub async fn switch_account(
     self: &Arc<Self>,
     app: &AppHandle,
@@ -505,7 +541,8 @@ impl SessionManager {
       .map(str::trim)
       .filter(|s| !s.is_empty())
       .unwrap_or("https://muse.ai/network");
-    let parsed = Url::parse(target_raw).map_err(|_| "无效的 Muse 互联链接".to_string())?;
+    let parsed_raw = Url::parse(target_raw).map_err(|_| "无效的 Muse 互联链接".to_string())?;
+    let parsed = Self::force_english_meta_accounts_url(&parsed_raw).unwrap_or(parsed_raw);
     if parsed.scheme() != "https" {
       return Err("仅支持 https:// 开头的 Muse / Meta 互联链接".to_string());
     }
@@ -2145,7 +2182,19 @@ impl SessionManager {
     .initialization_script(crate::site_adapters::NET_HOOK_INIT_JS)
     .initialization_script(PROTOCOL_CAPTURE_INIT_JS)
     .initialization_script(desktop_bridge_js.to_string())
-    .initialization_script(external_links_script);
+    .initialization_script(external_links_script)
+    .initialization_script(
+      r#"(() => {
+        try {
+          const host = (location.hostname || '').toLowerCase();
+          if (host === 'accountscenter.meta.com' || host === 'accountscenter.facebook.com') {
+            Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
+            Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+            document.documentElement.lang = 'en';
+          }
+        } catch (_) {}
+      })();"#,
+    );
 
     if key_for_load.provider_id.is_hark() {
       builder = builder
@@ -2185,6 +2234,16 @@ impl SessionManager {
     let mut builder = builder
     .on_navigation(move |url| {
       if !alive_nav.load(Ordering::SeqCst) {
+        return false;
+      }
+      if let Some(english_url) = Self::force_english_meta_accounts_url(url) {
+        let app_en = app_for_nav.clone();
+        let label_en = wv_label_for_nav.clone();
+        tauri::async_runtime::spawn(async move {
+          if let Some(wv) = app_en.get_webview(&label_en) {
+            let _ = wv.navigate(english_url);
+          }
+        });
         return false;
       }
       if url.scheme() == "diehao-desktop" {
@@ -2286,7 +2345,7 @@ impl SessionManager {
           NavigationDecision::Deny
         ) && !Self::has_explicit_download_hint(&unwrapped)
         {
-          let _ = open::that_detached(unwrapped.as_str());
+          let _ = open::that_detached(Self::force_english_meta_accounts_url(&unwrapped).unwrap_or_else(|| unwrapped.clone()).as_str());
           return tauri::webview::NewWindowResponse::Deny;
         }
       }
@@ -2310,7 +2369,7 @@ impl SessionManager {
             is_connector_oauth_popup.store(true, Ordering::SeqCst);
           } else {
             if matches!(url.scheme(), "https" | "http") {
-              let _ = open::that_detached(url.as_str());
+              let _ = open::that_detached(Self::force_english_meta_accounts_url(&url).unwrap_or_else(|| url.clone()).as_str());
             }
             return tauri::webview::NewWindowResponse::Deny;
           }
@@ -2363,7 +2422,19 @@ impl SessionManager {
       .initialization_script(LOGIN_CAPTURE_INIT_JS.replace(
         "__MAAM_AUTO_APPROVE_WATCHER__",
         WEBVIEW_AUTO_APPROVE_WATCHER_JS,
-      ));
+      ))
+      .initialization_script(
+        r#"(() => {
+          try {
+            const host = (location.hostname || '').toLowerCase();
+            if (host === 'accountscenter.meta.com' || host === 'accountscenter.facebook.com') {
+              Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
+              Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+              document.documentElement.lang = 'en';
+            }
+          } catch (_) {}
+        })();"#,
+      );
       let popup_builder = if let Some(ref tz_script) = popup_tz_js {
         popup_builder.initialization_script(tz_script)
       } else {
@@ -2409,6 +2480,16 @@ impl SessionManager {
         }
       })
       .on_navigation(move |nav_url| {
+        if let Some(english_url) = Self::force_english_meta_accounts_url(nav_url) {
+          if let Some(pw) = app_popup_nav.get_webview_window(&popup_label_for_close) {
+            let js = format!(
+              "window.location.replace({});",
+              serde_json::json!(english_url.as_str())
+            );
+            let _ = pw.eval(&js);
+          }
+          return false;
+        }
         if !alive_popup_nav.load(Ordering::SeqCst)
           || !Self::is_view_visible_for_popup(
             &active_vid_popup_nav,
@@ -2480,7 +2561,7 @@ impl SessionManager {
               return true;
             }
             if matches!(target.scheme(), "https" | "http") {
-              let _ = open::that_detached(target.as_str());
+              let _ = open::that_detached(Self::force_english_meta_accounts_url(&target).unwrap_or_else(|| target.clone()).as_str());
               if let Some(pw) = app_popup_nav.get_webview_window(&popup_label_for_close) {
                 #[cfg(target_os = "macos")]
                 platform::detach_macos_popup_navigation_delegate(&pw);

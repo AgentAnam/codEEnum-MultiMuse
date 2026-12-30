@@ -3720,6 +3720,274 @@ let desktopTab: DesktopTab = "chats";
 let desktopSearchQuery = "";
 let desktopQuickMenuOpen = false;
 let desktopDrawerOpen = false;
+
+// v1.0.2 multi-chat windows: several account chats stay open at the same
+// time in their own movable windows (minimize / maximize / close), instead
+// of the previous account closing when another account is opened. Each
+// window is the account's existing isolated webview, kept alive by the
+// backend warm pool; closing a window only hides it, it does not log out.
+type ChatWindowState = {
+  providerId: ProviderId;
+  uuid: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  minimized: boolean;
+  maximized: boolean;
+  prevRect: { x: number; y: number; width: number; height: number } | null;
+  z: number;
+};
+const CHAT_WINDOW_TITLE_H = 38;
+const CHAT_WINDOW_MAX = 12;
+let chatWindows: ChatWindowState[] = [];
+let chatWindowZCounter = 60;
+let lastChatWindowSyncKey = "";
+let chatWindowSyncRaf: number | null = null;
+
+function chatWindowKey(w: Pick<ChatWindowState, "providerId" | "uuid">): string {
+  return `${w.providerId}:${w.uuid}`;
+}
+
+function isChatWindowEligible(acc: AccountRecord | undefined): boolean {
+  return Boolean(acc) && !usesNativeDirectStage(acc);
+}
+
+function openChatWindow(providerId: ProviderId, uuid: string): void {
+  if (!snapshot || isMobilePlatform(snapshot.platform)) return;
+  const acc = snapshot.accounts.find((a) => a.providerId === providerId && a.uuid === uuid);
+  if (!isChatWindowEligible(acc)) return;
+  const existing = chatWindows.find((w) => w.providerId === providerId && w.uuid === uuid);
+  if (existing) {
+    existing.minimized = false;
+    existing.z = ++chatWindowZCounter;
+  } else {
+    const n = chatWindows.length;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const width = Math.min(560, Math.max(360, Math.round(vw * 0.42)));
+    const height = Math.min(640, Math.max(420, Math.round(vh * 0.72)));
+    chatWindows.push({
+      providerId,
+      uuid,
+      x: Math.max(12, Math.round(vw - width - 24 - (n % 5) * 36)),
+      y: Math.max(56, 64 + (n % 5) * 36),
+      width,
+      height,
+      minimized: false,
+      maximized: false,
+      prevRect: null,
+      z: ++chatWindowZCounter,
+    });
+    if (chatWindows.length > CHAT_WINDOW_MAX) {
+      chatWindows = chatWindows.slice(chatWindows.length - CHAT_WINDOW_MAX);
+    }
+  }
+  syncChatWindowsToBackend(true);
+  rerenderPreservingScroll();
+}
+
+function closeChatWindow(providerId: string, uuid: string): void {
+  chatWindows = chatWindows.filter((w) => !(w.providerId === providerId && w.uuid === uuid));
+  syncChatWindowsToBackend(true);
+  rerenderPreservingScroll();
+}
+
+function syncChatWindowsToBackend(immediate = false): void {
+  if (!snapshot || isMobilePlatform(snapshot.platform)) return;
+  const push = () => {
+    chatWindowSyncRaf = null;
+    if (!snapshot || isMobilePlatform(snapshot.platform)) return;
+    const specs = chatWindows
+      .filter((w) => !w.minimized)
+      .map((w) => ({
+        providerId: w.providerId,
+        uuid: w.uuid,
+        x: w.x + 6,
+        y: w.y + CHAT_WINDOW_TITLE_H,
+        width: Math.max(80, w.width - 12),
+        height: Math.max(80, w.height - CHAT_WINDOW_TITLE_H - 6),
+      }));
+    const hidden = modal.kind !== "none";
+    const key = JSON.stringify([hidden, specs]);
+    if (key === lastChatWindowSyncKey) return;
+    lastChatWindowSyncKey = key;
+    void invoke<void>("set_extra_desktop_webviews", { specs, hidden }).catch(() => {
+      lastChatWindowSyncKey = "";
+    });
+  };
+  if (immediate) {
+    if (chatWindowSyncRaf !== null) cancelAnimationFrame(chatWindowSyncRaf);
+    push();
+    return;
+  }
+  if (chatWindowSyncRaf === null) chatWindowSyncRaf = requestAnimationFrame(push);
+}
+
+function pruneChatWindows(state: ManagerSnapshot): void {
+  if (chatWindows.length === 0) return;
+  const before = chatWindows.length;
+  chatWindows = chatWindows.filter((w) =>
+    isChatWindowEligible(state.accounts.find((a) => a.providerId === w.providerId && a.uuid === w.uuid))
+  );
+  if (chatWindows.length !== before) lastChatWindowSyncKey = "";
+}
+
+function renderChatWindows(state: ManagerSnapshot): string {
+  if (isMobilePlatform(state.platform)) return "";
+  pruneChatWindows(state);
+  if (chatWindows.length === 0) {
+    syncChatWindowsToBackend();
+    return "";
+  }
+  const minimized = chatWindows.filter((w) => w.minimized);
+  const windowsHtml = chatWindows
+    .filter((w) => !w.minimized)
+    .map((w) => {
+      const acc = state.accounts.find((a) => a.providerId === w.providerId && a.uuid === w.uuid);
+      const prov = state.providers.find((p) => p.id === w.providerId);
+      const title = acc ? localizeAccountAlias(acc.alias) : w.uuid;
+      const isActive = state.activeAccount?.providerId === w.providerId && state.activeAccount?.uuid === w.uuid;
+      return `
+      <section class="ce-chat-window ${w.maximized ? "is-maximized" : ""}" data-chatwin="${escapeHtml(chatWindowKey(w))}"
+        style="left:${Math.round(w.x)}px;top:${Math.round(w.y)}px;width:${Math.round(w.width)}px;height:${Math.round(w.height)}px;z-index:${w.z}"
+        aria-label="${escapeHtml(title)} chat window">
+        <header class="ce-chat-window-bar" data-chatwin-drag="${escapeHtml(chatWindowKey(w))}">
+          <span class="ce-chat-window-dot ${isActive ? "is-active" : ""}"></span>
+          <span class="ce-chat-window-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+          <span class="ce-chat-window-provider">${escapeHtml(prov ? localizeProviderShortName(prov) : w.providerId)}</span>
+          <span class="ce-chat-window-controls">
+            <button type="button" data-chatwin-min="${escapeHtml(chatWindowKey(w))}" title="Minimize chat window" aria-label="Minimize chat window">${ICON_WIN_MIN}</button>
+            <button type="button" data-chatwin-max="${escapeHtml(chatWindowKey(w))}" title="${w.maximized ? "Restore chat window" : "Maximize chat window"}" aria-label="${w.maximized ? "Restore chat window" : "Maximize chat window"}">${ICON_WIN_MAX}</button>
+            <button type="button" class="is-close" data-chatwin-close="${escapeHtml(chatWindowKey(w))}" title="Close chat window (account stays signed in)" aria-label="Close chat window">${ICON_WIN_CLOSE}</button>
+          </span>
+        </header>
+        <div class="ce-chat-window-body"></div>
+        <div class="ce-chat-window-resize" data-chatwin-resize="${escapeHtml(chatWindowKey(w))}" title="Resize chat window"></div>
+      </section>`;
+    })
+    .join("");
+  const dockHtml = minimized.length
+    ? `<div class="ce-chat-window-dock" aria-label="Minimized chat windows">${minimized
+        .map((w) => {
+          const acc = state.accounts.find((a) => a.providerId === w.providerId && a.uuid === w.uuid);
+          const title = acc ? localizeAccountAlias(acc.alias) : w.uuid;
+          return `<button type="button" class="ce-chat-window-dock-item" data-chatwin-restore="${escapeHtml(chatWindowKey(w))}" title="Restore ${escapeHtml(title)} chat window"><span class="ce-chat-window-dot"></span>${escapeHtml(title)}</button>`;
+        })
+        .join("")}</div>`
+    : "";
+  syncChatWindowsToBackend();
+  return `${windowsHtml}${dockHtml}`;
+}
+
+function findChatWindowByKey(key: string): ChatWindowState | undefined {
+  return chatWindows.find((w) => chatWindowKey(w) === key);
+}
+
+let chatWindowEventsBound = false;
+function bindChatWindowEventsOnce(): void {
+  if (chatWindowEventsBound) return;
+  chatWindowEventsBound = true;
+  document.addEventListener("click", (ev) => {
+    const target = ev.target as HTMLElement | null;
+    if (!target) return;
+    const openBtn = target.closest<HTMLElement>("[data-open-chat-window]");
+    if (openBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const [pid, ...rest] = (openBtn.dataset.openChatWindow || "").split(":");
+      if (pid && rest.length) openChatWindow(pid as ProviderId, rest.join(":"));
+      return;
+    }
+    const minBtn = target.closest<HTMLElement>("[data-chatwin-min]");
+    if (minBtn) {
+      const w = findChatWindowByKey(minBtn.dataset.chatwinMin || "");
+      if (w) { w.minimized = true; syncChatWindowsToBackend(true); rerenderPreservingScroll(); }
+      return;
+    }
+    const maxBtn = target.closest<HTMLElement>("[data-chatwin-max]");
+    if (maxBtn) {
+      const w = findChatWindowByKey(maxBtn.dataset.chatwinMax || "");
+      if (w) {
+        if (w.maximized && w.prevRect) {
+          Object.assign(w, w.prevRect);
+          w.maximized = false;
+          w.prevRect = null;
+        } else {
+          w.prevRect = { x: w.x, y: w.y, width: w.width, height: w.height };
+          w.x = 8;
+          w.y = 48;
+          w.width = Math.max(360, (window.innerWidth || 1280) - 16);
+          w.height = Math.max(420, (window.innerHeight || 800) - 56);
+          w.maximized = true;
+        }
+        w.z = ++chatWindowZCounter;
+        syncChatWindowsToBackend(true);
+        rerenderPreservingScroll();
+      }
+      return;
+    }
+    const closeBtn = target.closest<HTMLElement>("[data-chatwin-close]");
+    if (closeBtn) {
+      const w = findChatWindowByKey(closeBtn.dataset.chatwinClose || "");
+      if (w) closeChatWindow(w.providerId, w.uuid);
+      return;
+    }
+    const restoreBtn = target.closest<HTMLElement>("[data-chatwin-restore]");
+    if (restoreBtn) {
+      const w = findChatWindowByKey(restoreBtn.dataset.chatwinRestore || "");
+      if (w) {
+        w.minimized = false;
+        w.z = ++chatWindowZCounter;
+        syncChatWindowsToBackend(true);
+        rerenderPreservingScroll();
+      }
+    }
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    const target = ev.target as HTMLElement | null;
+    if (!target || (ev as PointerEvent).button !== 0) return;
+    const dragBar = target.closest<HTMLElement>("[data-chatwin-drag]");
+    const resizeHandle = target.closest<HTMLElement>("[data-chatwin-resize]");
+    const key = dragBar?.dataset.chatwinDrag || resizeHandle?.dataset.chatwinResize || "";
+    if (!key) return;
+    if (target.closest("button")) return;
+    const w = findChatWindowByKey(key);
+    if (!w || w.maximized) return;
+    ev.preventDefault();
+    w.z = ++chatWindowZCounter;
+    const el = document.querySelector<HTMLElement>(`[data-chatwin="${CSS.escape(key)}"]`);
+    if (el) el.style.zIndex = String(w.z);
+    const startX = ev.clientX;
+    const startY = ev.clientY;
+    const start = { x: w.x, y: w.y, width: w.width, height: w.height };
+    const resizing = Boolean(resizeHandle);
+    const onMove = (mv: PointerEvent) => {
+      if (resizing) {
+        w.width = Math.max(340, start.width + (mv.clientX - startX));
+        w.height = Math.max(380, start.height + (mv.clientY - startY));
+      } else {
+        w.x = Math.min(Math.max(0, start.x + (mv.clientX - startX)), Math.max(0, window.innerWidth - 120));
+        w.y = Math.min(Math.max(40, start.y + (mv.clientY - startY)), Math.max(40, window.innerHeight - 80));
+      }
+      if (el) {
+        el.style.left = `${Math.round(w.x)}px`;
+        el.style.top = `${Math.round(w.y)}px`;
+        el.style.width = `${Math.round(w.width)}px`;
+        el.style.height = `${Math.round(w.height)}px`;
+      }
+      syncChatWindowsToBackend();
+    };
+    const onUp = () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      syncChatWindowsToBackend(true);
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+  });
+  window.addEventListener("resize", () => syncChatWindowsToBackend());
+}
 type DesktopSplitViewMode = "both" | "left" | "right";
 let desktopSplitViewMode: DesktopSplitViewMode = (() => {
   try {
@@ -7984,6 +8252,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
               <span class="wx-chat-preview ${presence.state === "limited" || pageErrInfo.isProxyError ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
               <span class="wx-chat-sub-ops">
                 <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
+                ${lightweight ? "" : `<button class="wx-pin-btn" data-open-chat-window="${escapeHtml(acc.providerId)}:${escapeHtml(acc.uuid)}" title="Open in separate chat window (stays open)" type="button">Window</button>`}
                 <button class="wx-chat-del-btn ${presence.state === "offline" ? "always-show" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>
               </span>
             </div>
@@ -9077,6 +9346,7 @@ function renderDesktopStageArea(
                 ? `<button class="wx-hdr-btn icon-only danger" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-remove-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("移除该账号")}">${ICON_TRASH}</button>`
                 : ""
             }
+            <button class="wx-hdr-btn" data-open-chat-window="${escapeHtml(activeAcc.providerId)}:${escapeHtml(activeAcc.uuid)}" type="button" title="Open in separate chat window (stays open when you switch accounts)">Window</button>
             <button class="wx-hdr-btn icon-only" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-reload-uuid="${escapeHtml(activeAcc.uuid)}" type="button" title="${tHtml("刷新网页")}">${ICON_REFRESH}</button>
             <button id="desktop-drawer-toggle-btn" class="wx-hdr-btn icon-only ${drawerOpen ? "active" : ""}" type="button" title="${drawerOpen ? t("收起详情面板") : t("展开详情面板")}">${ICON_MORE_DOTS}</button>
             ${renderDesktopLeftStageSplitBtn()}
@@ -21485,6 +21755,7 @@ function render(): void {
           }
         </div>
         ${renderDesktopControlFloatingBar()}
+        ${renderChatWindows(snapshot)}
         ${renderDesktopNoticeToast(snapshot)}
         ${renderDownloadToast()}
         ${renderModal(snapshot, provider)}
@@ -21495,6 +21766,7 @@ function render(): void {
   }
 
   bindEvents(snapshot, provider);
+  bindChatWindowEventsOnce();
   if (!isMobilePlatform(snapshot.platform)) {
     if (!isLiquidPerfMode()) ensureGooFilter();
     attachLiquidLens(
@@ -22362,6 +22634,19 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     const targetAccount = state.accounts.find(
       (a) => a.providerId === targetPid && a.uuid === uuid
     );
+    // v1.0.2: keep the account you are leaving open in its own chat window
+    // so its running text/work continues while you use the next account.
+    if (!isMobilePlatform(state.platform) && state.activeAccount) {
+      const prev = state.activeAccount;
+      if (!(prev.providerId === targetPid && prev.uuid === uuid)) {
+        const prevAcc = state.accounts.find(
+          (a) => a.providerId === prev.providerId && a.uuid === prev.uuid
+        );
+        if (isChatWindowEligible(prevAcc) && !chatWindows.some((w) => w.providerId === prev.providerId && w.uuid === prev.uuid)) {
+          openChatWindow(prev.providerId, prev.uuid);
+        }
+      }
+    }
     const alreadyWarm = state.warmAccounts.some(
       (k) => k.providerId === targetPid && k.uuid === uuid
     );

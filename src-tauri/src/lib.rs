@@ -1312,6 +1312,32 @@ async fn switch_account(
   mgr.switch_account(&app, &provider_id, &uuid).await
 }
 
+
+/// v1.0.2 multi-chat windows: the manager UI sends the rects of every open
+/// chat window; each account webview stays alive and visible in its own
+/// window instead of closing when another account is opened.
+#[tauri::command]
+async fn set_extra_desktop_webviews(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  specs: Vec<crate::session_manager::DesktopWebviewRectSpec>,
+  hidden: bool,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("Only the account manager can arrange chat windows".to_string());
+  }
+  #[cfg(desktop)]
+  {
+    mgr.set_extra_desktop_webviews(&app, specs, hidden).await
+  }
+  #[cfg(not(desktop))]
+  {
+    let _ = (app, mgr, specs, hidden);
+    Ok(())
+  }
+}
+
 #[tauri::command]
 async fn set_modal_active(
   app: AppHandle,
@@ -4642,6 +4668,7 @@ pub fn run() {
       reveal_downloaded_file,
       pick_download_directory,
       switch_account,
+      set_extra_desktop_webviews,
       set_modal_active,
       focus_manager_webview,
       open_muse_network_url,

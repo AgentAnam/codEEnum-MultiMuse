@@ -109,8 +109,7 @@ pub struct AccountPageError {
   pub message: String,
 }
 
-#[cfg(desktop)]
-#[cfg_attr(not(has_local_extensions), allow(dead_code))]
+#[cfg_attr(not(desktop), allow(dead_code))]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopWebviewRectSpec {

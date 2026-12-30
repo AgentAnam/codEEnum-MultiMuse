@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — 2026-12-30
+
+- Multi-chat windows (desktop): multiple account chats can stay open at the same time in separate movable windows with minimize, maximize/restore, close, drag and resize. Opening another account no longer closes the previous one — the account you leave stays open in its own window so running text/work continues. Use the **Window** button on an account row or in the stage header to open any webview account in a window; minimized windows sit in a dock at the bottom-left. Closing a window only hides it; the account stays signed in. Native-protocol (lightweight) accounts keep using the main stage and cannot be windowed.
+- Meta Accounts Center opened inside the app now defaults to English (`locale=en_US`, English navigator language) instead of Chinese.
+- Published as a GitHub release (not a prerelease) with Windows exe, Android APK and latest.json assets and SHA-256 hashes in the release notes. The Android APK is debug-signed.
+
 ## 1.0.1 — 2026-12-29
 
 - Sponsors hard-disabled end-to-end: the frontend no longer invokes `get_sponsors`, and the backend sponsor fetch returns the empty disabled payload without resolving a server URL, touching the network, or reading/writing the sponsor cache — in every configuration. (In 1.0.0 the payload was discarded and never rendered, but the fetch itself was still reachable when a sync server was configured.)
