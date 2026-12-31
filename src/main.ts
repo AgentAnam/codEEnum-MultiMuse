@@ -3836,14 +3836,37 @@ function syncChatWindowsToBackend(immediate = false): void {
     if (!snapshot || isMobilePlatform(snapshot.platform)) return;
     const specs = chatWindows
       .filter((w) => !w.minimized)
-      .map((w) => ({
-        providerId: w.providerId,
-        uuid: w.uuid,
-        x: w.x + 6,
-        y: w.y + CHAT_WINDOW_TITLE_H,
-        width: Math.max(80, w.width - 12),
-        height: Math.max(80, w.height - CHAT_WINDOW_TITLE_H - 6),
-      }));
+      .map((w) => {
+        // v1.0.8: measure the real DOM body rect. State x/width can drift
+        // from the rendered window (CSS .is-maximized overrides inline
+        // left/width), which left the native webview right-shifted with a
+        // big blank left side (~25% = main stage offset) on maximize.
+        const bodyEl = document.querySelector<HTMLElement>(
+          `[data-chatwin="${CSS.escape(chatWindowKey(w))}"] .ce-chat-window-body`
+        );
+        const r = bodyEl?.getBoundingClientRect();
+        const domOk = r && r.width > 40 && r.height > 40;
+        if (w.maximized) {
+          return {
+            providerId: w.providerId,
+            uuid: w.uuid,
+            x: 6,
+            y: CHAT_WINDOW_TITLE_H,
+            width: Math.max(80, (window.innerWidth || 1280) - 12),
+            height: Math.max(80, (window.innerHeight || 800) - CHAT_WINDOW_TITLE_H - 6),
+            maximized: true,
+          };
+        }
+        return {
+          providerId: w.providerId,
+          uuid: w.uuid,
+          x: domOk ? r.left : w.x + 6,
+          y: domOk ? r.top : w.y + CHAT_WINDOW_TITLE_H,
+          width: Math.max(80, domOk ? r.width : w.width - 12),
+          height: Math.max(80, domOk ? r.height : w.height - CHAT_WINDOW_TITLE_H - 6),
+          maximized: false,
+        };
+      });
     const hidden = modal.kind !== "none";
     const key = JSON.stringify([hidden, specs]);
     if (key === lastChatWindowSyncKey) return;
@@ -7629,7 +7652,9 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
         ${(() => {
           const acct = state.cloudAccount;
           const loggedIn = Boolean(acct?.loggedIn);
-          const acctName = acct?.username?.trim() || "";
+          const acctRaw = acct?.username?.trim() || "";
+          // v1.0.8: top-right account chip shows name only, never email.
+          const acctName = acctRaw.includes("@") ? acctRaw.split("@")[0] : acctRaw;
           const initial = acctName ? acctName[0].toUpperCase() : "U";
           const isPro = isEffectiveAccountPro(state);
           const showProUi = shouldShowProAccountUi(state);

@@ -121,6 +121,45 @@ pub struct DesktopWebviewRectSpec {
   pub height: f64,
   #[serde(default)]
   pub zoom_percent: Option<u16>,
+  #[serde(default)]
+  pub maximized: bool,
+}
+
+/// v1.0.8: physical rect for a chat-window (extra) webview.
+/// Maximized windows are computed directly from the physical window
+/// size: x is only the 6px body margin, never the main-stage left-pane
+/// offset. Previously the frontend state rect could drift from the
+/// CSS-maximized DOM window, so the native webview stayed at the
+/// stage position (right-shifted, ~25% blank left side).
+pub(crate) fn extra_webview_rect_phys(
+  lx: f64, ly: f64, lw: f64, lh: f64, maximized: bool,
+  zoom_x: f64, zoom_y: f64, scale: f64, phys_w: u32, phys_h: u32,
+) -> Option<(i32, i32, u32, u32)> {
+  if maximized {
+    let mx = (6.0 * scale).round().max(0.0) as u32;
+    let my = (44.0 * scale).round().max(0.0) as u32;
+    let pw = phys_w.saturating_sub(mx.saturating_mul(2));
+    let ph = phys_h.saturating_sub(my).saturating_sub((6.0 * scale).round().max(0.0) as u32);
+    if pw > 1 && ph > 1 {
+      return Some((mx as i32, my as i32, pw, ph));
+    }
+    return None;
+  }
+  if !lw.is_finite() || !lh.is_finite() || !lx.is_finite() || !ly.is_finite() {
+    return None;
+  }
+  let px = ((lx * zoom_x) * scale).round().max(0.0) as u32;
+  let py = ((ly * zoom_y) * scale).round().max(0.0) as u32;
+  if px >= phys_w || py >= phys_h {
+    return None;
+  }
+  let pw = (((lw * zoom_x) * scale).round().max(0.0) as u32).min(phys_w.saturating_sub(px));
+  let ph = (((lh * zoom_y) * scale).round().max(0.0) as u32).min(phys_h.saturating_sub(py));
+  if pw > 1 && ph > 1 {
+    Some((px as i32, py as i32, pw, ph))
+  } else {
+    None
+  }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -544,7 +583,7 @@ pub(crate) struct InnerState {
   desktop_css_zoom_y: f64,
   #[cfg(desktop)]
   #[cfg_attr(not(has_local_extensions), allow(dead_code))]
-  desktop_extra_webviews: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>)>,
+  desktop_extra_webviews: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>, bool)>,
   #[cfg(desktop)]
   #[cfg_attr(not(has_local_extensions), allow(dead_code))]
   desktop_extra_blocked: bool,
@@ -1740,7 +1779,7 @@ impl SessionManager {
             }
           }
           #[cfg(desktop)]
-          for (extra_key, _, _, _, _, _) in &locked.desktop_extra_webviews {
+          for (extra_key, ..) in &locked.desktop_extra_webviews {
             push_muse_target(extra_key, false);
           }
           #[cfg(desktop)]
@@ -4336,21 +4375,12 @@ impl SessionManager {
     let base_zoom = (normalize_ui_zoom_percent(locked.store.settings.ui_zoom_percent) as f64) / 100.0;
     let mut extra_rects: HashMap<AccountKey, (i32, i32, u32, u32, Option<f64>)> = HashMap::new();
     if !locked.desktop_extra_blocked {
-      for (key, lx, ly, lw, lh, extra_zoom) in &locked.desktop_extra_webviews {
-        if !lw.is_finite() || !lh.is_finite() || !lx.is_finite() || !ly.is_finite() {
-          continue;
-        }
-        let px = ((*lx * zoom_x) * scale).round().max(0.0) as u32;
-        let py = ((*ly * zoom_y) * scale).round().max(0.0) as u32;
-        if px >= phys_size.width || py >= phys_size.height {
-          continue;
-        }
-        let pw = (((*lw * zoom_x) * scale).round().max(0.0) as u32)
-          .min(phys_size.width.saturating_sub(px));
-        let ph = (((*lh * zoom_y) * scale).round().max(0.0) as u32)
-          .min(phys_size.height.saturating_sub(py));
-        if pw > 1 && ph > 1 {
-          extra_rects.insert(key.clone(), (px as i32, py as i32, pw, ph, *extra_zoom));
+      for (key, lx, ly, lw, lh, extra_zoom, maximized) in &locked.desktop_extra_webviews {
+        if let Some((px, py, pw, ph)) = extra_webview_rect_phys(
+          *lx, *ly, *lw, *lh, *maximized, zoom_x, zoom_y, scale,
+          phys_size.width, phys_size.height,
+        ) {
+          extra_rects.insert(key.clone(), (px, py, pw, ph, *extra_zoom));
         }
       }
     }

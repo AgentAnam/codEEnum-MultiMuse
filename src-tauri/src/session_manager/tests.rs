@@ -2943,4 +2943,19 @@
 
     let other = Url::parse("https://muse.ai/").unwrap();
     assert!(SessionManager::force_english_meta_accounts_url(&other).is_none());
+  
+  #[test]
+  fn maximized_chat_window_rect_starts_at_left_margin_not_stage_offset() {
+    // Anam 31 Dec screenshot: 2880px wide, webview started ~745px (26%).
+    // Maximized rect must start at the 6px body margin (x scale) and span
+    // almost the full physical width, whatever stale state rect was sent.
+    let r = extra_webview_rect_phys(497.0, 173.0, 1400.0, 1000.0, true, 1.0, 1.0, 1.5, 2880, 1766).unwrap();
+    assert_eq!(r.0, 9);
+    assert_eq!(r.1, 66);
+    assert_eq!(r.2, 2880 - 18);
+    assert!(r.3 > 1600);
+    // Restore (not maximized) keeps the DOM/state rect conversion.
+    let r2 = extra_webview_rect_phys(100.0, 120.0, 560.0, 640.0, false, 1.0, 1.0, 1.5, 2880, 1766).unwrap();
+    assert_eq!(r2, (150, 180, 840, 960));
   }
+}
