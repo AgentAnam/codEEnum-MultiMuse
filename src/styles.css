@@ -19180,3 +19180,9 @@ html[data-theme="dark"] .pool-warn-hint {
 .ce-chat-window-dock{z-index:950;pointer-events:auto}
 .ce-chat-window-dock-item{background:#ffffff;color:#431407;border:1px solid #ea580c;pointer-events:auto;opacity:1}
 :root[data-theme="dark"] .ce-chat-window-dock-item{background:#2a1a12;color:#ffedd5;border-color:#f97316}
+
+/* v1.0.9 maximized body opaque: stage must never show through */
+.ce-chat-window-body{background:#ffffff;position:relative}
+:root[data-theme="dark"] .ce-chat-window-body{background:#171a21}
+.ce-chat-window.is-maximized .ce-chat-window-body{margin:0;border-radius:0}
+.ce-chat-window-loading{position:absolute;inset:0;display:grid;place-items:center;color:#9a3412;font-size:14px;font-weight:600}

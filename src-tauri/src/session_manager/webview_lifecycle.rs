@@ -66,7 +66,7 @@ impl SessionManager {
       missing
     };
 
-    let min_cap = parsed_entries.len().saturating_add(1).max(2);
+    let min_cap = parsed_entries.len().saturating_add(2).max(3);
     let mut prewarm_errs: Vec<String> = Vec::new();
     for acc in missing_accounts {
       if let Err(err) = self
@@ -91,6 +91,13 @@ impl SessionManager {
     }
     self.sync_visible_extra_view_ids(&locked);
     Self::apply_desktop_layout_locked(app, &locked);
+    // v1.0.9: prewarm can return Ok(None) at warm-pool cap; that left the
+    // chat-window body empty with the main stage showing through. Report
+    // it so the frontend retries the sync.
+    let still_missing = extra_keys.iter().any(|k| !locked.warm_pool.contains_key(k));
+    if still_missing && prewarm_errs.is_empty() {
+      prewarm_errs.push("chat window webview not ready yet".to_string());
+    }
     if !prewarm_errs.is_empty() {
       return Err(prewarm_errs.join("；"));
     }

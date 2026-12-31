@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.9 — 2026-12-31
+
+- Fix: maximize still blank left ~25% in 1.0.8 (Anam screenshot 13:57). The visible chat was the main-stage webview showing through the maximized chat-window body at the stage offset (bar account differed from visible chat), while the extra webview was missing/not attached (warm-pool cap prewarm could silently return none). Now: main stage is hidden while a maximized chat window is open, maximized rect is truly x=0 full physical width, chat-window body is opaque with a Loading chat state, missing-webview sync returns an error and the frontend retries every 2.5s while windows are open, warm-pool minimum capacity raised, and extra bounds are logged for diagnosis.
+
 ## 1.0.8 — 2026-12-31
 
 - Fix: maximize Restore, email hidden and minimize visible were good, but chat content stayed right-shifted with a big blank left side (~25% width). Root cause: the native webview rect came from frontend state x/width, which can drift from the CSS-maximized DOM window and land at the main-stage offset. Now the frontend measures the real chat-window body DOM rect and sends a maximized flag; the backend computes a maximized rect directly from the physical window size (x = 6px body margin only, full width), with a unit test pinning the layout math.

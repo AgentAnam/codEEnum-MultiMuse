@@ -3943,7 +3943,7 @@ function renderChatWindows(state: ManagerSnapshot): string {
             <button type="button" class="is-close" data-chatwin-close="${escapeHtml(chatWindowKey(w))}" title="Close chat window (account stays signed in)" aria-label="Close chat window"><span class="ce-chatwin-btn-label">Close</span>${ICON_WIN_CLOSE}</button>
           </span>
         </header>
-        <div class="ce-chat-window-body"></div>
+        <div class="ce-chat-window-body"><div class="ce-chat-window-loading">Loading chat…</div></div>
         <div class="ce-chat-window-resize" data-chatwin-resize="${escapeHtml(chatWindowKey(w))}" title="Resize chat window"></div>
       </section>`;
     })
@@ -4089,6 +4089,14 @@ function bindChatWindowEventsOnce(): void {
     document.addEventListener("pointerup", onUp);
   });
   window.addEventListener("resize", () => syncChatWindowsToBackend());
+  // v1.0.9: retry sync while chat windows are open so a webview that
+  // failed to attach (warm-pool cap) is retried, not left blank.
+  setInterval(() => {
+    if (chatWindows.some((w) => !w.minimized)) {
+      lastChatWindowSyncKey = "";
+      syncChatWindowsToBackend(true);
+    }
+  }, 2500);
   // v1.0.6 previous/native idea: double-click title bar toggles
   // maximize (like upstream main window), Esc restores from full-screen.
   document.addEventListener("dblclick", (ev) => {

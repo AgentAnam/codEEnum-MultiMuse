@@ -136,9 +136,10 @@ pub(crate) fn extra_webview_rect_phys(
   zoom_x: f64, zoom_y: f64, scale: f64, phys_w: u32, phys_h: u32,
 ) -> Option<(i32, i32, u32, u32)> {
   if maximized {
-    let mx = (6.0 * scale).round().max(0.0) as u32;
+    // v1.0.9: truly x=0, full physical width (no body margin).
+    let mx = 0u32;
     let my = (44.0 * scale).round().max(0.0) as u32;
-    let pw = phys_w.saturating_sub(mx.saturating_mul(2));
+    let pw = phys_w;
     let ph = phys_h.saturating_sub(my).saturating_sub((6.0 * scale).round().max(0.0) as u32);
     if pw > 1 && ph > 1 {
       return Some((mx as i32, my as i32, pw, ph));
@@ -4459,9 +4460,14 @@ impl SessionManager {
         .active_slot
         .as_ref()
         .is_some_and(|s| extra_rects.contains_key(&s.account_key));
+      // v1.0.9: a maximized chat window covers the whole app. The main
+      // stage webview (different account) must not show through its body
+      // at the stage offset (blank left ~25%, Anam 31 Dec 13:57) while
+      // the extra webview loads / if it failed to attach.
+      let maximized_extra_present = locked.desktop_extra_webviews.iter().any(|(k, .., m)| *m && extra_rects.contains_key(k));
       if !active_in_extra {
         if let Some(acc_wv) = app.get_webview(&active_label) {
-          if locked.modal_active || right_phys <= 1 || wv_height_phys <= 1 {
+          if locked.modal_active || maximized_extra_present || right_phys <= 1 || wv_height_phys <= 1 {
             if locked.should_hide_webview(&active_label) {
               let _ = acc_wv.hide();
             }
@@ -4552,6 +4558,7 @@ impl SessionManager {
           #[cfg(target_os = "macos")]
           platform::apply_macos_webview_bottom_corners(&wv, 14.0);
           let _ = wv.show();
+          eprintln!("[ce-chatwin] extra bounds label={} rect={:?} scale={} phys={}x{}", entry.webview_label, rect, scale, phys_size.width, phys_size.height);
           let _ = wv.eval("try{window.dispatchEvent(new Event('resize'))}catch(_){}");
           platform::raise_desktop_webview_to_front(&wv);
           Self::set_right_webview_input_frozen(&wv, false);
