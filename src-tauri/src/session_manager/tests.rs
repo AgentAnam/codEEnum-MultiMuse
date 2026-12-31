@@ -501,7 +501,7 @@
       .unwrap();
     assert!(p1.contains("请侧重从「审查并发与边界条件」视角回答。"));
     assert!(p1.contains("参考背景：\n核心约束：低内存，禁止写注释"));
-    assert!(p1.contains("回答要求：\n- 《简洁输出》：只输出结论与风险"));
+    assert!(p1.contains("Answer requirements:\n- 《简洁输出》：只输出结论与风险"));
     assert!(!p1.contains("不应注入此条技能"));
     assert!(!p1.contains("[上文纪要]"));
     assert!(p1.contains("问题：\n请评审"));
@@ -594,7 +594,7 @@
       )
       .await
       .unwrap();
-    assert!(p5.contains("[阶段要求]\n请做交叉评审"));
+    assert!(p5.contains("[Stage requirement]\n请做交叉评审"));
     assert!(p5.contains("[背景资料]\n新上下文：已通过压力测试"));
     assert!(p5.contains("- 资深架构-大明: 建议保持上限 2 并发以控制内存"));
     assert!(p5.contains("- 离职成员-旧名: 历史保留正文内容"));
@@ -2419,7 +2419,7 @@
       },
     ];
     let prompt = SessionManager::build_a2a_relay_prompt("ChatGPT", "配图已生成", &deliverables);
-    assert!(prompt.contains("[上一跳交付物]"));
+    assert!(prompt.contains("[Previous step deliverables]"));
     assert!(prompt.contains("[image] 图片 1: /tmp/poster.png"));
     assert!(prompt.contains("[url] https://example.com/ref"));
   }

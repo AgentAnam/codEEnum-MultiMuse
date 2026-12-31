@@ -3,6 +3,7 @@
 ## 1.0.8 — 2026-12-31
 
 - Fix: maximize Restore, email hidden and minimize visible were good, but chat content stayed right-shifted with a big blank left side (~25% width). Root cause: the native webview rect came from frontend state x/width, which can drift from the CSS-maximized DOM window and land at the main-stage offset. Now the frontend measures the real chat-window body DOM rect and sends a maximized flag; the backend computes a maximized rect directly from the physical window size (x = 6px body margin only, full width), with a unit test pinning the layout math.
+- Fix: Chinese template/prompt text (workflow template ended with Chinese for "My requirement is:"). All templates/prompts swept to English: workflow template, relay/group prompt wrappers, Creative Studio protocol prompt, and saved-template phrase sweep.
 - Fix: top-right account chip still showed the full email. It now shows only the account icon and "My Account" — no email, no name.
 
 ## 1.0.7 — 2026-12-30

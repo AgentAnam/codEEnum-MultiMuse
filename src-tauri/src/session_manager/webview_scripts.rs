@@ -4572,7 +4572,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
       const nt = normWs(s);
       if (nt.length >= 12 && promptNormWs.includes(nt)) return true;
       if (job.promptHead && s.includes(job.promptHead) && s.length <= promptNorm.length + 120) return true;
-      if (promptNorm.startsWith('[阶段要求]') && s.startsWith('[阶段要求]') && s.length <= promptNorm.length + 120) return true;
+      if ((promptNorm.startsWith('[阶段要求]') || promptNorm.startsWith('[Stage requirement]')) && (s.startsWith('[阶段要求]') || s.startsWith('[Stage requirement]')) && s.length <= promptNorm.length + 120) return true;
       if (job.promptNeedle && s === job.promptNeedle && s.length <= promptNorm.length + 12) return true;
       if ((s.includes('不要复述上方方括号标题') || s.includes('不要重复上方协议标签') || s.includes('不要重复以上协议标签')) && (s.includes('[当前问题]') || s.includes('[用户问题]') || s.includes('[当前群聊发言]'))) return true;
       return false;
@@ -5542,7 +5542,7 @@ pub(super) fn build_group_sync_latest_js(
       const ns = normWs(s);
       if (rawQNorm && ns.length >= 12 && rawQNorm.includes(ns)) return true;
       if ((s.includes('不要复述上方方括号标题') || s.includes('不要重复上方协议标签') || s.includes('不要重复以上协议标签')) && (s.includes('[当前问题]') || s.includes('[用户问题]') || s.includes('[当前群聊发言]'))) return true;
-      if (s.startsWith('[阶段要求]') && s.includes(endMarker)) return true;
+      if ((s.startsWith('[阶段要求]') || s.startsWith('[Stage requirement]')) && s.includes(endMarker)) return true;
       return false;
     };
 
@@ -5605,7 +5605,7 @@ pub(super) fn build_group_sync_latest_js(
     if (!userAnchorEl) {
       for (let i = allNodes.length - 1; i >= 0; i--) {
         const rawT = getNodeText(allNodes[i]);
-        if (rawT && (rawT.includes(endMarker) || rawT.includes('[当前问题]') || rawT.includes('[阶段要求]'))) {
+        if (rawT && (rawT.includes(endMarker) || rawT.includes('[当前问题]') || (rawT.includes('[阶段要求]') || rawT.includes('[Stage requirement]')))) {
           userAnchorEl = allNodes[i];
           break;
         }
@@ -5618,7 +5618,7 @@ pub(super) fn build_group_sync_latest_js(
             const p = tNode.parentElement;
             if (!p || isExcluded(p)) continue;
             const v = (tNode.nodeValue || '').trim();
-            if (v && (v.includes(endMarker) || v.includes('[当前问题]') || v.includes('[阶段要求]'))) {
+            if (v && (v.includes(endMarker) || v.includes('[当前问题]') || (v.includes('[阶段要求]') || v.includes('[Stage requirement]')))) {
               userAnchorEl = p;
             }
           }
@@ -5728,7 +5728,7 @@ pub(super) fn build_group_sync_latest_js(
         if (userTurnBox && isBeforeUserAnchor(el)) continue;
         if (el.getAttribute('data-message-author-role') === 'user' || el.getAttribute('data-role') === 'user') continue;
         const rawT = getNodeText(el);
-        if (!rawT || rawT.includes('[阶段要求]') || rawT.includes(endMarker) || (qNeedle && rawT.includes(qNeedle))) continue;
+        if (!rawT || (rawT.includes('[阶段要求]') || rawT.includes('[Stage requirement]')) || rawT.includes(endMarker) || (qNeedle && rawT.includes(qNeedle))) continue;
         const t = cleanChrome(rawT);
         if (!t || isPromptOverlap(t)) continue;
         text = t;

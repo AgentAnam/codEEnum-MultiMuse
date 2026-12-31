@@ -2764,25 +2764,25 @@ impl SessionManager {
     let mut parts = Vec::new();
     let stage_label = if is_return {
       parts.push(format!(
-        "【退回重做】按接力模板「{}」第 {}/{} 步处理",
+        "[Returned for rework] Follow relay template \"{}\" step {}/{}",
         tpl.name, step_no, total
       ));
-      format!("退回·{} {}/{}", tpl.name, step_no, total)
+      format!("Returned · {} {}/{}", tpl.name, step_no, total)
     } else {
       parts.push(format!(
-        "按接力模板「{}」第 {}/{} 步执行",
+        "Follow relay template \"{}\" step {}/{}",
         tpl.name, step_no, total
       ));
-      format!("模板·{} {}/{}", tpl.name, step_no, total)
+      format!("Template · {} {}/{}", tpl.name, step_no, total)
     };
     if !step.stage_prompt.trim().is_empty() {
-      parts.push(format!("要求：{}", step.stage_prompt.trim()));
+      parts.push(format!("Requirement: {}", step.stage_prompt.trim()));
     }
     if !step.expected_deliverable.trim().is_empty() {
-      parts.push(format!("期望交付物：{}", step.expected_deliverable.trim()));
+      parts.push(format!("Expected deliverable: {}", step.expected_deliverable.trim()));
     }
     if is_return {
-      parts.push("完成后请 @ 下一步成员，或直接回复以按模板继续接力。".to_string());
+      parts.push("When done, @ the next member, or reply directly to continue the relay template.".to_string());
     }
     (step_idx as u8, stage_label, parts.join("\n"))
   }
@@ -2794,12 +2794,12 @@ impl SessionManager {
   ) -> String {
     let snippet: String = reply_text.trim().chars().take(2000).collect();
     let body = if snippet.is_empty() && !deliverables.is_empty() {
-      "（上一跳仅产出交付物，无正文说明）".to_string()
+      "(Previous step produced deliverables only, no text)".to_string()
     } else {
       snippet
     };
     let mut prompt = format!(
-      "请接力回应上一跳「{speaker_alias}」的协作结果：\n{body}"
+      "Please continue from the previous step by \"{speaker_alias}\":\n{body}"
     );
     if !deliverables.is_empty() {
       let lines: Vec<String> = deliverables
@@ -2813,7 +2813,7 @@ impl SessionManager {
           }
         })
         .collect();
-      prompt.push_str("\n\n[上一跳交付物]\n");
+      prompt.push_str("\n\n[Previous step deliverables]\n");
       prompt.push_str(&lines.join("\n"));
     }
     prompt

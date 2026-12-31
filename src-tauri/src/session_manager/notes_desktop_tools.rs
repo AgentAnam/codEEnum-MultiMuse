@@ -929,13 +929,13 @@ impl SessionManager {
 
   pub(super) fn build_studio_workflow_prompt() -> &'static str {
     concat!(
-      "[叠号创意工作台协议]\n",
-      "你正在「叠号 (Diehao)」客户端中协助用户。当用户要求搭建/创建/设计画布或工作流时，**严禁自己编写 HTML/网页/ZIP 演示文件**，必须直接操作叠号内置的「创意工作台无限画布」：\n",
-      "只需在回复中输出一个 ```diehao-workflow 代码块（合法 JSON），前端会自动渲染「生成到工作台 / 生成并运行」按钮一键落地到用户的叠号画布：\n",
+      "[codEEnum Creative Studio protocol]\n",
+      "You are helping the user inside the codEEnum Multi Muse client. When the user asks to build/create/design a canvas or workflow, **do not write HTML/web/ZIP demo files yourself**; use the built-in Creative Studio infinite canvas:\n",
+      "Output one ```diehao-workflow code block (valid JSON) in your reply; the app renders Generate / Generate and run buttons that land it on the canvas:\n",
       "```diehao-workflow\n",
-      "{\"name\":\"工作流名称\",\"nodes\":[{\"key\":\"n1\",\"kind\":\"asset\",\"title\":\"上传参考图片\"},{\"key\":\"n2\",\"kind\":\"ai_video\",\"title\":\"图生视频\",\"prompt\":\"镜头缓慢推进，画面自然生动\",\"duration_secs\":10,\"aspect_ratio\":\"16:9\"},{\"key\":\"n3\",\"kind\":\"export\",\"title\":\"导出\"}],\"edges\":[{\"from\":\"n1\",\"to\":\"n2\"},{\"from\":\"n2\",\"to\":\"n3\"}]}\n",
+      "{\"name\":\"Workflow name\",\"nodes\":[{\"key\":\"n1\",\"kind\":\"asset\",\"title\":\"Upload reference image\"},{\"key\":\"n2\",\"kind\":\"ai_video\",\"title\":\"Image to video\",\"prompt\":\"Slow camera push-in, natural and vivid\",\"duration_secs\":10,\"aspect_ratio\":\"16:9\"},{\"key\":\"n3\",\"kind\":\"export\",\"title\":\"Export\"}],\"edges\":[{\"from\":\"n1\",\"to\":\"n2\"},{\"from\":\"n2\",\"to\":\"n3\"}]}\n",
       "```\n",
-      "可用节点 kind：`asset`(上传图片/素材)、`text`(脚本/提示词)、`ai_image`(AI生图，可选 candidate_count/aspect_ratio)、`ai_video`(AI生视频，可选 duration_secs/aspect_ratio)、`llm`(大模型处理)、`export`(导出)。先直接给出可落地的工作流 JSON，无需反复追问。"
+      "Node kinds: `asset` (upload image/material), `text` (script/prompt), `ai_image` (AI image, optional candidate_count/aspect_ratio), `ai_video` (AI video, optional duration_secs/aspect_ratio), `llm` (model processing), `export`. Give a ready-to-use workflow JSON directly; do not ask repeated questions."
     )
   }
 

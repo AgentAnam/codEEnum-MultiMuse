@@ -1984,12 +1984,12 @@ impl SessionManager {
         let tpl_step0_hint = active_template.as_ref().and_then(|tpl| {
           let st = tpl.steps.first()?;
           let mut parts = Vec::new();
-          parts.push(format!("按接力模板「{}」第 1/{} 步执行", tpl.name, tpl.steps.len()));
+          parts.push(format!("Follow relay template \"{}\" step 1/{}", tpl.name, tpl.steps.len()));
           if !st.stage_prompt.trim().is_empty() {
-            parts.push(format!("要求：{}", st.stage_prompt.trim()));
+            parts.push(format!("Requirement: {}", st.stage_prompt.trim()));
           }
           if !st.expected_deliverable.trim().is_empty() {
-            parts.push(format!("期望交付物：{}", st.expected_deliverable.trim()));
+            parts.push(format!("Expected deliverable: {}", st.expected_deliverable.trim()));
           }
           Some(parts.join("\n"))
         });
@@ -4446,10 +4446,10 @@ impl SessionManager {
           sys_sections.push(format!("请侧重从「{role}」视角回答。"));
         }
         if let Some(wn) = my_work_note {
-          sys_sections.push(format!("[个人长期工作笔记]\n{wn}"));
+          sys_sections.push(format!("[Personal work notes]\n{wn}"));
         }
         if let Some(ref cue_rp) = cue_agent_role_prompt {
-          sys_sections.push(format!("[角色设定]\n{cue_rp}"));
+          sys_sections.push(format!("[Role]\n{cue_rp}"));
         }
         if has_shared_ctx {
           let ctx_snip = if is_hark {
@@ -4457,12 +4457,12 @@ impl SessionManager {
           } else {
             Self::sanitize_shared_context_for_prompt(&group.shared_context)
           };
-          sys_sections.push(format!("参考背景：\n{ctx_snip}"));
+          sys_sections.push(format!("Background:\n{ctx_snip}"));
         }
         if !enabled_skills.is_empty() {
           let skill_lines = format_skill_lines(4000);
           if !skill_lines.is_empty() {
-            sys_sections.push(format!("回答要求：\n{}", skill_lines.join("\n")));
+            sys_sections.push(format!("Answer requirements:\n{}", skill_lines.join("\n")));
           }
         }
       }
@@ -4517,9 +4517,9 @@ impl SessionManager {
           .collect::<Vec<_>>();
         if !delta_lines.is_empty() {
           let header = if is_hark {
-            "群内其他成员最近回复："
+            "Recent replies from other members:"
           } else {
-            "[其他成员增量回复]"
+            "[New replies from other members]"
           };
           user_sections.push(format!("{header}\n{}", delta_lines.join("\n")));
         }
@@ -4535,7 +4535,7 @@ impl SessionManager {
         ));
       }
 
-      user_sections.push(format!("问题：\n{clean_question}"));
+      user_sections.push(format!("Question:\n{clean_question}"));
       let system_section = sys_sections.join("\n\n");
       let user_section = user_sections.join("\n\n");
       let full_prompt = if system_section.is_empty() {
@@ -4566,7 +4566,7 @@ impl SessionManager {
             if snip.is_empty() {
               None
             } else {
-              Some((&m.id, format!("- 提问: {snip}")))
+              Some((&m.id, format!("- Question: {snip}")))
             }
           } else {
             let snip = Self::sanitize_history_assistant_text_with_limit(&m.content, 400)?;
@@ -4620,18 +4620,18 @@ impl SessionManager {
     if needs_full_sync {
       if let Some(role) = my_role {
         if is_commander_stage && is_hark {
-          sys_sections.push(format!("请侧重从「{role}」视角处理。"));
+          sys_sections.push(format!("Focus on the \"{role}\" perspective."));
         } else {
           sys_sections.push(format!(
-            "[回答视角偏好]\n请重点从「{role}」视角进行分析与解答。"
+            "[Answer perspective]\nAnalyse and answer mainly from the \"{role}\" perspective."
           ));
         }
       }
       if let Some(wn) = my_work_note {
-        sys_sections.push(format!("[个人长期工作笔记]\n{wn}"));
+        sys_sections.push(format!("[Personal work notes]\n{wn}"));
       }
       if let Some(ref cue_rp) = cue_agent_role_prompt {
-        sys_sections.push(format!("[角色设定]\n{cue_rp}"));
+        sys_sections.push(format!("[Role]\n{cue_rp}"));
       }
       if has_shared_ctx {
         let ctx_snip = if is_hark {
@@ -4640,28 +4640,28 @@ impl SessionManager {
           Self::sanitize_shared_context_for_prompt(&group.shared_context)
         };
         if is_commander_stage && is_hark {
-          sys_sections.push(format!("参考背景：\n{ctx_snip}"));
+          sys_sections.push(format!("Background:\n{ctx_snip}"));
         } else {
-          sys_sections.push(format!("[背景资料]\n{ctx_snip}"));
+          sys_sections.push(format!("[Background material]\n{ctx_snip}"));
         }
       }
       if !enabled_skills.is_empty() {
         let skill_lines = format_skill_lines(4000);
         if !skill_lines.is_empty() {
           if is_commander_stage && is_hark {
-            sys_sections.push(format!("输出要求：\n{}", skill_lines.join("\n")));
+            sys_sections.push(format!("Output requirements:\n{}", skill_lines.join("\n")));
           } else {
-            sys_sections.push(format!("[输出规范]\n{}", skill_lines.join("\n")));
+            sys_sections.push(format!("[Output rules]\n{}", skill_lines.join("\n")));
           }
         }
       }
     } else if has_shared_ctx || !enabled_skills.is_empty() || my_role.is_some() || my_work_note.is_some() {
-      sys_sections.push("（请继续遵循本会话已提供的背景资料与输出规范）".to_string());
+      sys_sections.push("(Keep following the background material and output rules already given in this chat)".to_string());
     }
 
     if !is_commander_stage {
       if let Some(stage_inst) = stage_clean {
-        sys_sections.push(format!("[阶段要求]\n{stage_inst}"));
+        sys_sections.push(format!("[Stage requirement]\n{stage_inst}"));
       }
     }
     let include_note_section = !is_commander_stage || !(is_hark || hop_depth == 0);
