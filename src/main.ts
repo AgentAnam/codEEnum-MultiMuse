@@ -7654,8 +7654,6 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           const loggedIn = Boolean(acct?.loggedIn);
           // v1.0.8: top-right account chip shows icon + "My Account" only.
           // No email, no account name.
-          const acctName = "My Account";
-          const initial = "U";
           const isPro = isEffectiveAccountPro(state);
           const showProUi = shouldShowProAccountUi(state);
           if (!loggedIn) {
