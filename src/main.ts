@@ -7652,16 +7652,16 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
         ${(() => {
           const acct = state.cloudAccount;
           const loggedIn = Boolean(acct?.loggedIn);
-          const acctRaw = acct?.username?.trim() || "";
-          // v1.0.8: top-right account chip shows name only, never email.
-          const acctName = acctRaw.includes("@") ? acctRaw.split("@")[0] : acctRaw;
-          const initial = acctName ? acctName[0].toUpperCase() : "U";
+          // v1.0.8: top-right account chip shows icon + "My Account" only.
+          // No email, no account name.
+          const acctName = "My Account";
+          const initial = "U";
           const isPro = isEffectiveAccountPro(state);
           const showProUi = shouldShowProAccountUi(state);
           if (!loggedIn) {
             return `<button id="open-account-btn" class="glass-account-pill" title="${tHtml("登录或注册叠号账号")}" type="button"><span class="glass-account-icon">${ICON_ME}</span><span>${tHtml("登录")}</span></button>`;
           }
-          return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span>${showProUi && isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
+          return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="My Account" type="button"><span class="glass-account-icon">${ICON_ME}</span><span class="glass-account-name">My Account</span>${showProUi && isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
         })()}
         <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
         ${updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? `<button id="check-update-btn" class="lg-topbar-chip active ce-update-chip" title="Update available" type="button">Update${updateState.result?.latestVersion ? ` v${escapeHtml(updateState.result.latestVersion)}` : ""}</button>` : `<button id="check-update-btn" class="lg-topbar-chip ce-update-chip" title="Check for updates" type="button">${updateState.checking ? "Checking…" : "Check updates"}</button>`}
