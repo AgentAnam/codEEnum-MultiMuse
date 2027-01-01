@@ -19196,3 +19196,15 @@ html[data-theme="dark"] .pool-warn-hint {
 .ce-chat-window-controls{flex:0 0 auto}
 .ce-chat-window-body.is-ready{background:transparent}
 .ce-chat-window-body.is-ready .ce-chat-window-loading{display:none}
+
+/* v1.0.11 single-stage maximize: main stage becomes the maximized chat.
+   Hide app chrome, stretch stage full-width below the 44px chat bar.
+   Chat-window section itself is transparent so the stage shows through
+   its body; only its bar is opaque/clickable. */
+body.ce-chatwin-maximized .glass-topbar{display:none!important}
+body.ce-chatwin-maximized .wx-workspace-body>*:not(.wx-stage){display:none!important}
+body.ce-chatwin-maximized .wx-stage{position:fixed!important;left:0!important;right:0!important;top:44px!important;bottom:0!important;width:100vw!important;height:calc(100vh - 44px)!important;z-index:800}
+body.ce-chatwin-maximized .wx-stage-header{display:none!important}
+.ce-chat-window.is-maximized{background:transparent!important;border:0;box-shadow:none}
+.ce-chat-window.is-maximized .ce-chat-window-body{background:transparent!important;margin:0;border-radius:0}
+.ce-chat-window.is-maximized .ce-chat-window-loading{display:none}

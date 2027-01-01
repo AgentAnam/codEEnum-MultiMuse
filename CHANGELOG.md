@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.11 — 2027-01-01
+
+- Architecture change, published to fix (not yet runtime-verified): maximized chat window no longer uses an extra webview. Extra-webview layering repeatedly left the main stage showing through the maximized window (bar account differed from visible chat, blank left side, Anam 1 Jan). Maximize now uses a single-stage swap: the proven main stage switches to that account and stretches full-width below the chat bar (app chrome hidden); Restore/Minimize/Close/Esc switch back to the previous account. Normal (non-maximized) chat windows keep their own webview and dock behaviour.
+- Runtime/device test pending Anam's installed test. Android APK is debug-signed; Windows exe is unsigned.
+
 ## 1.0.10 — 2027-01-01
 
 - Normal chat window: always clamped fully inside the viewport, so the bar/title/controls are never cut off at the edge.

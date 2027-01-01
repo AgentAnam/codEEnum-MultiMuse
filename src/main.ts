@@ -3754,6 +3754,8 @@ type ChatWindowState = {
   minimized: boolean;
   maximized: boolean;
   prevRect: { x: number; y: number; width: number; height: number } | null;
+  // v1.0.11 single-stage swap: account active before maximize, restored after.
+  prevActive: { providerId: ProviderId; uuid: string } | null;
   z: number;
 };
 const CHAT_WINDOW_TITLE_H = 44;
@@ -3829,6 +3831,7 @@ function openChatWindow(providerId: ProviderId, uuid: string): void {
       minimized: false,
       maximized: false,
       prevRect: null,
+      prevActive: null,
       z: ++chatWindowZCounter,
     });
     if (chatWindows.length > CHAT_WINDOW_MAX) {
@@ -3850,8 +3853,9 @@ function syncChatWindowsToBackend(immediate = false): void {
   const push = () => {
     chatWindowSyncRaf = null;
     if (!snapshot || isMobilePlatform(snapshot.platform)) return;
+    const anyMaximized = chatWindows.some((w) => w.maximized && !w.minimized);
     const specs = chatWindows
-      .filter((w) => !w.minimized)
+      .filter((w) => !w.minimized && (!anyMaximized || w.maximized))
       .map((w) => {
         // v1.0.8: measure the real DOM body rect. State x/width can drift
         // from the rendered window (CSS .is-maximized overrides inline
@@ -3988,39 +3992,57 @@ let chatWinControlGuard = { action: "", key: "", at: 0 };
 // once per press. The old synthetic-click route could double-toggle
 // Maximize (maximize then restore) or lose the click after rerender,
 // so Anam's Maximize press appeared to do nothing.
-function handleChatWindowControl(action: string, key: string): void {
+async function handleChatWindowControl(action: string, key: string): Promise<void> {
   const now = Date.now();
   if (chatWinControlGuard.action === action && chatWinControlGuard.key === key &&
       now - chatWinControlGuard.at < 800) return;
   chatWinControlGuard = { action, key, at: now };
   const w = findChatWindowByKey(key);
   if (!w) return;
+  // v1.0.11: maximized chat = single-stage swap. Extra-webview layering
+  // repeatedly left the main stage showing through (bar account != visible
+  // chat, blank left). Maximizing now switches the proven main stage to
+  // this account and stretches it full-width below the chat bar; restore
+  // switches back. Normal windows keep their own webview.
+  const unmaximize = async () => {
+    if (w.prevRect) Object.assign(w, w.prevRect);
+    w.maximized = false;
+    w.prevRect = null;
+    document.body.classList.remove("ce-chatwin-maximized");
+    const back = w.prevActive;
+    w.prevActive = null;
+    if (back && !(back.providerId === w.providerId && back.uuid === w.uuid)) {
+      await callCommand("switch_account", { providerId: back.providerId, uuid: back.uuid }, null);
+    }
+  };
   if (action === "min") {
+    if (w.maximized) await unmaximize();
     w.minimized = true;
   } else if (action === "max") {
-    if (w.maximized && w.prevRect) {
-      Object.assign(w, w.prevRect);
-      w.maximized = false;
-      w.prevRect = null;
-    } else if (!w.maximized) {
+    if (w.maximized) {
+      await unmaximize();
+    } else {
       w.prevRect = { x: w.x, y: w.y, width: w.width, height: w.height };
+      const active = snapshot?.activeAccount;
+      w.prevActive = active && !(active.providerId === w.providerId && active.uuid === w.uuid)
+        ? { providerId: active.providerId, uuid: active.uuid } : null;
       w.x = 0; w.y = 0;
       w.width = window.innerWidth || 1280;
       w.height = window.innerHeight || 800;
       w.maximized = true;
       w.minimized = false;
-    } else {
-      w.maximized = false;
-      w.prevRect = null;
+      document.body.classList.add("ce-chatwin-maximized");
+      if (w.prevActive) {
+        await callCommand("switch_account", { providerId: w.providerId, uuid: w.uuid }, null);
+      }
     }
   } else if (action === "close") {
+    if (w.maximized) await unmaximize();
     chatWindowReadyKeys.delete(key);
     closeChatWindow(w.providerId, w.uuid);
     return;
   } else if (action === "restore") {
-    if (w.maximized && w.prevRect) Object.assign(w, w.prevRect);
-    w.maximized = false;
-    w.prevRect = null;
+    if (w.maximized) await unmaximize();
     w.minimized = false;
   } else {
     return;
@@ -4133,9 +4155,7 @@ function bindChatWindowEventsOnce(): void {
     if (ev.key !== "Escape") return;
     const w = [...chatWindows].reverse().find((x) => x.maximized && !x.minimized);
     if (!w) return;
-    if (w.prevRect) Object.assign(w, w.prevRect);
-    w.maximized = false; w.prevRect = null;
-    rerenderPreservingScroll(); resyncChatWindowsSoon();
+    void handleChatWindowControl("max", chatWindowKey(w));
   });
 }
 type DesktopSplitViewMode = "both" | "left" | "right";

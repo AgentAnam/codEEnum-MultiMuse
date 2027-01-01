@@ -4379,6 +4379,9 @@ impl SessionManager {
     let mut extra_rects: HashMap<AccountKey, (i32, i32, u32, u32, Option<f64>, i64)> = HashMap::new();
     if !locked.desktop_extra_blocked {
       for (key, lx, ly, lw, lh, extra_zoom, maximized, z) in &locked.desktop_extra_webviews {
+        // v1.0.11: maximized chat window is served by the main stage
+        // (single-stage swap), not an extra webview.
+        if *maximized { continue; }
         if let Some((px, py, pw, ph)) = extra_webview_rect_phys(
           *lx, *ly, *lw, *lh, *maximized, zoom_x, zoom_y, scale,
           phys_size.width, phys_size.height,
@@ -4466,10 +4469,25 @@ impl SessionManager {
       // stage webview (different account) must not show through its body
       // at the stage offset (blank left ~25%, Anam 31 Dec 13:57) while
       // the extra webview loads / if it failed to attach.
-      let maximized_extra_present = locked.desktop_extra_webviews.iter().any(|(k, .., m, _z)| *m && extra_rects.contains_key(k));
-      if !active_in_extra {
+      let maximized_extra_present = locked.desktop_extra_webviews.iter().any(|(_k, .., m, _z)| *m);
+      if maximized_extra_present && !locked.modal_active {
+        // v1.0.11: stage IS the maximized chat: full width below chat bar.
         if let Some(acc_wv) = app.get_webview(&active_label) {
-          if locked.modal_active || maximized_extra_present || right_phys <= 1 || wv_height_phys <= 1 {
+          let bar_phys = (44.0 * scale).round().max(0.0) as u32;
+          let rect = (0, bar_phys as i32, phys_size.width, phys_size.height.saturating_sub(bar_phys));
+          let _ = locked.should_apply_webview_bounds(&active_label, rect);
+          let _ = acc_wv.set_bounds(tauri::Rect {
+            position: tauri::PhysicalPosition::new(rect.0, rect.1).into(),
+            size: tauri::PhysicalSize::new(rect.2, rect.3).into(),
+          });
+          let _ = acc_wv.show();
+          platform::raise_desktop_webview_to_front(&acc_wv);
+          Self::set_right_webview_input_frozen(&acc_wv, false);
+          // Chat bar stays visible: stage rect starts below it (y=44).
+        }
+      } else if !active_in_extra {
+        if let Some(acc_wv) = app.get_webview(&active_label) {
+          if locked.modal_active || right_phys <= 1 || wv_height_phys <= 1 {
             if locked.should_hide_webview(&active_label) {
               let _ = acc_wv.hide();
             }
