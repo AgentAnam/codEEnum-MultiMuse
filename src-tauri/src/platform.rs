@@ -2017,10 +2017,12 @@ pub fn raise_windows_webview_to_front(webview: &tauri::Webview) {
   let _ = webview.with_webview(|platform_wv| unsafe {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-      SetWindowPos, HWND_TOP, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-      SWP_NOSIZE,
+      SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
     };
 
+    // v1.0.10: synchronous raise of the WRY_WEBVIEW container HWND.
+    // SWP_ASYNCWINDOWPOS let a later manager/stage raise land after
+    // this one, leaving the chat webview behind other layers.
     let mut hwnd = HWND::default();
     if platform_wv.controller().ParentWindow(&mut hwnd).is_ok() && !hwnd.is_invalid() {
       let _ = SetWindowPos(
@@ -2030,7 +2032,7 @@ pub fn raise_windows_webview_to_front(webview: &tauri::Webview) {
         0,
         0,
         0,
-        SWP_ASYNCWINDOWPOS | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOOWNERZORDER | SWP_NOSIZE,
+        SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
       );
     }
   });

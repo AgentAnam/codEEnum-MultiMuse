@@ -123,6 +123,8 @@ pub struct DesktopWebviewRectSpec {
   pub zoom_percent: Option<u16>,
   #[serde(default)]
   pub maximized: bool,
+  #[serde(default)]
+  pub z: i64,
 }
 
 /// v1.0.8: physical rect for a chat-window (extra) webview.
@@ -584,7 +586,7 @@ pub(crate) struct InnerState {
   desktop_css_zoom_y: f64,
   #[cfg(desktop)]
   #[cfg_attr(not(has_local_extensions), allow(dead_code))]
-  desktop_extra_webviews: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>, bool)>,
+  desktop_extra_webviews: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>, bool, i64)>,
   #[cfg(desktop)]
   #[cfg_attr(not(has_local_extensions), allow(dead_code))]
   desktop_extra_blocked: bool,
@@ -4374,14 +4376,14 @@ impl SessionManager {
       && wv_height_phys > 1;
 
     let base_zoom = (normalize_ui_zoom_percent(locked.store.settings.ui_zoom_percent) as f64) / 100.0;
-    let mut extra_rects: HashMap<AccountKey, (i32, i32, u32, u32, Option<f64>)> = HashMap::new();
+    let mut extra_rects: HashMap<AccountKey, (i32, i32, u32, u32, Option<f64>, i64)> = HashMap::new();
     if !locked.desktop_extra_blocked {
-      for (key, lx, ly, lw, lh, extra_zoom, maximized) in &locked.desktop_extra_webviews {
+      for (key, lx, ly, lw, lh, extra_zoom, maximized, z) in &locked.desktop_extra_webviews {
         if let Some((px, py, pw, ph)) = extra_webview_rect_phys(
           *lx, *ly, *lw, *lh, *maximized, zoom_x, zoom_y, scale,
           phys_size.width, phys_size.height,
         ) {
-          extra_rects.insert(key.clone(), (px, py, pw, ph, *extra_zoom));
+          extra_rects.insert(key.clone(), (px, py, pw, ph, *extra_zoom, *z));
         }
       }
     }
@@ -4464,7 +4466,7 @@ impl SessionManager {
       // stage webview (different account) must not show through its body
       // at the stage offset (blank left ~25%, Anam 31 Dec 13:57) while
       // the extra webview loads / if it failed to attach.
-      let maximized_extra_present = locked.desktop_extra_webviews.iter().any(|(k, .., m)| *m && extra_rects.contains_key(k));
+      let maximized_extra_present = locked.desktop_extra_webviews.iter().any(|(k, .., m, _z)| *m && extra_rects.contains_key(k));
       if !active_in_extra {
         if let Some(acc_wv) = app.get_webview(&active_label) {
           if locked.modal_active || maximized_extra_present || right_phys <= 1 || wv_height_phys <= 1 {
@@ -4537,7 +4539,23 @@ impl SessionManager {
       }
     }
 
-    for (key, (px, py, pw, ph, extra_zoom)) in &extra_rects {
+    // v1.0.10: chat-window webviews are raised last, in window z
+    // order (topmost window last), after manager/stage. HashMap
+    // iteration order previously made z-order random and the chat
+    // webview could stay behind the manager/stage layers.
+    if !extra_rects.is_empty() {
+      // Layer order: stage < manager (chat-window bar/controls in its
+      // DOM, stage hole transparent) < chat-window webviews. Without
+      // this the stage webview can cover the bar and Maximize clicks
+      // never reach the manager DOM.
+      if let Some(mgr_wv) = app.get_webview("manager") {
+        platform::raise_desktop_webview_to_front(&mgr_wv);
+      }
+    }
+    let mut extra_ordered: Vec<(&AccountKey, &(i32, i32, u32, u32, Option<f64>, i64))> =
+      extra_rects.iter().collect();
+    extra_ordered.sort_by_key(|(_, v)| v.5);
+    for (key, (px, py, pw, ph, extra_zoom, _z)) in extra_ordered {
       if let Some(entry) = locked.warm_pool.get(key) {
         Self::resume_warm_entry_if_needed(app, entry, auto_approve);
         let rect = (*px, *py, *pw, *ph);

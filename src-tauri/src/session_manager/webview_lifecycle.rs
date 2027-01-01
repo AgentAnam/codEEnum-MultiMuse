@@ -9,7 +9,7 @@ impl SessionManager {
     specs: Vec<DesktopWebviewRectSpec>,
     hidden: bool,
   ) -> Result<(), String> {
-    let mut parsed_entries: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>, bool)> = Vec::new();
+    let mut parsed_entries: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>, bool, i64)> = Vec::new();
     let mut seen_keys: HashSet<AccountKey> = HashSet::new();
     for spec in specs {
       let Some(provider_id) = ProviderId::parse(&spec.provider_id) else {
@@ -26,13 +26,13 @@ impl SessionManager {
         .map(|p| (p.clamp(50, 150) as f64) / 100.0);
       let key = AccountKey { provider_id, uuid };
       if seen_keys.insert(key.clone()) {
-        parsed_entries.push((key, spec.x, spec.y, spec.width, spec.height, extra_zoom, spec.maximized));
+        parsed_entries.push((key, spec.x, spec.y, spec.width, spec.height, extra_zoom, spec.maximized, spec.z));
       }
     }
 
     let missing_accounts: Vec<AccountRecord> = {
       let mut locked = self.inner.lock().await;
-      let next_extra: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>, bool)> = parsed_entries
+      let next_extra: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>, bool, i64)> = parsed_entries
         .iter()
         .filter(|(k, ..)| {
           locked
@@ -154,7 +154,7 @@ impl SessionManager {
     if locked.desktop_extra_blocked {
       return base;
     }
-    if let Some((_, _, _, _, _, Some(extra), _)) = locked
+    if let Some((_, _, _, _, _, Some(extra), _, _)) = locked
       .desktop_extra_webviews
       .iter()
       .find(|(k, ..)| k == key)

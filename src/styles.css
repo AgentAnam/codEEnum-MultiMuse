@@ -19186,3 +19186,13 @@ html[data-theme="dark"] .pool-warn-hint {
 :root[data-theme="dark"] .ce-chat-window-body{background:#171a21}
 .ce-chat-window.is-maximized .ce-chat-window-body{margin:0;border-radius:0}
 .ce-chat-window-loading{position:absolute;inset:0;display:grid;place-items:center;color:#9a3412;font-size:14px;font-weight:600}
+
+/* v1.0.10 normal chat window: bar never cut off, loading hidden once
+   the native webview is attached, body transparent when ready so the
+   chat webview is not covered by the loading layer */
+.ce-chat-window-bar{overflow:hidden}
+.ce-chat-window-title{flex:1 1 auto;min-width:0}
+.ce-chat-window-id,.ce-chat-window-provider{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ce-chat-window-controls{flex:0 0 auto}
+.ce-chat-window-body.is-ready{background:transparent}
+.ce-chat-window-body.is-ready .ce-chat-window-loading{display:none}

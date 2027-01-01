@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.10 — 2027-01-01
+
+- Normal chat window: always clamped fully inside the viewport, so the bar/title/controls are never cut off at the edge.
+- Chat webview z-order: layer order is now stage < manager (window bar) < chat-window webviews, raised last in window z order with a synchronous Windows raise, so the chat is not behind other layers and the bar stays clickable in front.
+- Maximize/Minimize/Close act directly on pointerdown exactly once per press (the synthetic-click route could double-toggle Maximize so it appeared to do nothing).
+- Loading state hides and the window body becomes transparent once the backend confirms the chat webview attached.
+- Runtime/device test pending. Android APK is debug-signed; Windows exe is unsigned.
+
 ## 1.0.9 — 2026-12-31
 
 - Fix: maximize still blank left ~25% in 1.0.8 (Anam screenshot 13:57). The visible chat was the main-stage webview showing through the maximized chat-window body at the stage offset (bar account differed from visible chat), while the extra webview was missing/not attached (warm-pool cap prewarm could silently return none). Now: main stage is hidden while a maximized chat window is open, maximized rect is truly x=0 full physical width, chat-window body is opaque with a Loading chat state, missing-webview sync returns an error and the frontend retries every 2.5s while windows are open, warm-pool minimum capacity raised, and extra bounds are logged for diagnosis.

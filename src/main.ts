@@ -3761,6 +3761,7 @@ const CHAT_WINDOW_MAX = 12;
 let chatWindows: ChatWindowState[] = [];
 let chatWindowZCounter = 300;
 let lastChatWindowSyncKey = "";
+const chatWindowReadyKeys = new Set<string>();
 let chatWindowSyncRaf: number | null = null;
 
 function chatWindowKey(w: Pick<ChatWindowState, "providerId" | "uuid">): string {
@@ -3794,10 +3795,14 @@ function clampChatWindow(w: ChatWindowState): void {
     return;
   }
   const safeTop = chatWindowSafeTop();
-  if (w.y < safeTop) w.y = safeTop;
-  const maxY = Math.max(safeTop, (window.innerHeight || 800) - 80);
-  if (w.y > maxY) w.y = maxY;
-  if (w.x < 0) w.x = 0;
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  // v1.0.10: normal window always fully inside the viewport, so the
+  // bar/title/controls are never cut off at the left/top edge.
+  w.width = Math.min(Math.max(340, w.width), Math.max(340, vw - 16));
+  w.height = Math.min(Math.max(380, w.height), Math.max(380, vh - safeTop - 8));
+  w.x = Math.min(Math.max(8, w.x), Math.max(8, vw - w.width - 8));
+  w.y = Math.min(Math.max(safeTop, w.y), Math.max(safeTop, vh - w.height - 8));
 }
 
 function openChatWindow(providerId: ProviderId, uuid: string): void {
@@ -3866,6 +3871,7 @@ function syncChatWindowsToBackend(immediate = false): void {
             width: Math.max(80, (window.innerWidth || 1280) - 12),
             height: Math.max(80, (window.innerHeight || 800) - CHAT_WINDOW_TITLE_H - 6),
             maximized: true,
+            z: w.z,
           };
         }
         return {
@@ -3876,13 +3882,24 @@ function syncChatWindowsToBackend(immediate = false): void {
           width: Math.max(80, domOk ? r.width : w.width - 12),
           height: Math.max(80, domOk ? r.height : w.height - CHAT_WINDOW_TITLE_H - 6),
           maximized: false,
+          z: w.z,
         };
       });
     const hidden = modal.kind !== "none";
     const key = JSON.stringify([hidden, specs]);
     if (key === lastChatWindowSyncKey) return;
     lastChatWindowSyncKey = key;
-    void invoke<void>("set_extra_desktop_webviews", { specs, hidden }).catch(() => {
+    void invoke<void>("set_extra_desktop_webviews", { specs, hidden }).then(() => {
+      // v1.0.10: backend confirmed the webview attached; hide the
+      // Loading state and make the body transparent so the native
+      // chat webview is never covered by the loading layer.
+      for (const spec of specs) {
+        const key = `${spec.providerId}:${spec.uuid}`;
+        chatWindowReadyKeys.add(key);
+        document.querySelector(`[data-chatwin="${CSS.escape(key)}"] .ce-chat-window-body`)
+          ?.classList.add("is-ready");
+      }
+    }).catch(() => {
       lastChatWindowSyncKey = "";
     });
   };
@@ -3943,7 +3960,7 @@ function renderChatWindows(state: ManagerSnapshot): string {
             <button type="button" class="is-close" data-chatwin-close="${escapeHtml(chatWindowKey(w))}" title="Close chat window (account stays signed in)" aria-label="Close chat window"><span class="ce-chatwin-btn-label">Close</span>${ICON_WIN_CLOSE}</button>
           </span>
         </header>
-        <div class="ce-chat-window-body"><div class="ce-chat-window-loading">Loading chat…</div></div>
+        <div class="ce-chat-window-body ${chatWindowReadyKeys.has(chatWindowKey(w)) ? "is-ready" : ""}"><div class="ce-chat-window-loading">Loading chat…</div></div>
         <div class="ce-chat-window-resize" data-chatwin-resize="${escapeHtml(chatWindowKey(w))}" title="Resize chat window"></div>
       </section>`;
     })
@@ -3966,28 +3983,83 @@ function findChatWindowByKey(key: string): ChatWindowState | undefined {
 }
 
 let chatWindowEventsBound = false;
-let chatWinControlGuard = { key: "", at: 0 };
+let chatWinControlGuard = { action: "", key: "", at: 0 };
+// v1.0.10: controls act directly on pointerdown (capture), exactly
+// once per press. The old synthetic-click route could double-toggle
+// Maximize (maximize then restore) or lose the click after rerender,
+// so Anam's Maximize press appeared to do nothing.
+function handleChatWindowControl(action: string, key: string): void {
+  const now = Date.now();
+  if (chatWinControlGuard.action === action && chatWinControlGuard.key === key &&
+      now - chatWinControlGuard.at < 800) return;
+  chatWinControlGuard = { action, key, at: now };
+  const w = findChatWindowByKey(key);
+  if (!w) return;
+  if (action === "min") {
+    w.minimized = true;
+  } else if (action === "max") {
+    if (w.maximized && w.prevRect) {
+      Object.assign(w, w.prevRect);
+      w.maximized = false;
+      w.prevRect = null;
+    } else if (!w.maximized) {
+      w.prevRect = { x: w.x, y: w.y, width: w.width, height: w.height };
+      w.x = 0; w.y = 0;
+      w.width = window.innerWidth || 1280;
+      w.height = window.innerHeight || 800;
+      w.maximized = true;
+      w.minimized = false;
+    } else {
+      w.maximized = false;
+      w.prevRect = null;
+    }
+  } else if (action === "close") {
+    chatWindowReadyKeys.delete(key);
+    closeChatWindow(w.providerId, w.uuid);
+    return;
+  } else if (action === "restore") {
+    if (w.maximized && w.prevRect) Object.assign(w, w.prevRect);
+    w.maximized = false;
+    w.prevRect = null;
+    w.minimized = false;
+  } else {
+    return;
+  }
+  w.z = ++chatWindowZCounter;
+  rerenderPreservingScroll();
+  resyncChatWindowsSoon();
+}
+function chatWindowControlFromTarget(target: HTMLElement | null): { action: string; key: string } | null {
+  const btn = target?.closest<HTMLElement>("[data-chatwin-min],[data-chatwin-max],[data-chatwin-close],[data-chatwin-restore]");
+  if (!btn) return null;
+  if (btn.dataset.chatwinMin) return { action: "min", key: btn.dataset.chatwinMin };
+  if (btn.dataset.chatwinMax) return { action: "max", key: btn.dataset.chatwinMax };
+  if (btn.dataset.chatwinClose) return { action: "close", key: btn.dataset.chatwinClose };
+  if (btn.dataset.chatwinRestore) return { action: "restore", key: btn.dataset.chatwinRestore };
+  return null;
+}
 function bindChatWindowEventsOnce(): void {
   if (chatWindowEventsBound) return;
   chatWindowEventsBound = true;
-  // v1.0.6: act on pointerdown (capture) so native webview overlays /
-  // lost click events cannot make Minimize/Maximize appear dead.
   document.addEventListener("pointerdown", (ev) => {
-    const target = ev.target as HTMLElement | null;
-    if (!target || (ev as PointerEvent).button !== 0) return;
-    const btn = target.closest<HTMLElement>("[data-chatwin-min],[data-chatwin-max],[data-chatwin-close],[data-chatwin-restore]");
-    if (!btn) return;
+    if ((ev as PointerEvent).button !== 0) return;
+    const ctl = chatWindowControlFromTarget(ev.target as HTMLElement | null);
+    if (!ctl) return;
     ev.preventDefault(); ev.stopPropagation();
-    const guardKey = btn.dataset.chatwinMin || btn.dataset.chatwinMax || btn.dataset.chatwinClose || btn.dataset.chatwinRestore || "";
-    chatWinControlGuard = { key: guardKey, at: Date.now() };
-    btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    handleChatWindowControl(ctl.action, ctl.key);
   }, true);
   document.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement | null;
     if (!target) return;
-    // v1.0.6: ignore the real click following pointerdown handling.
-    if (ev.isTrusted && Date.now() - chatWinControlGuard.at < 600 &&
-        target.closest("[data-chatwin-min],[data-chatwin-max],[data-chatwin-close],[data-chatwin-restore]")) return;
+    const ctl = chatWindowControlFromTarget(target);
+    if (ctl) {
+      ev.preventDefault(); ev.stopPropagation();
+      // Trusted click after pointerdown is the same press: guard in
+      // handleChatWindowControl makes it a no-op. Keyboard/synthetic
+      // clicks without pointerdown still work.
+      handleChatWindowControl(ctl.action, ctl.key);
+      return;
+    }
     const openBtn = target.closest<HTMLElement>("[data-open-chat-window]");
     if (openBtn) {
       ev.preventDefault();
@@ -3995,55 +4067,6 @@ function bindChatWindowEventsOnce(): void {
       const [pid, ...rest] = (openBtn.dataset.openChatWindow || "").split(":");
       if (pid && rest.length) openChatWindow(pid as ProviderId, rest.join(":"));
       return;
-    }
-    const minBtn = target.closest<HTMLElement>("[data-chatwin-min]");
-    if (minBtn) {
-      const w = findChatWindowByKey(minBtn.dataset.chatwinMin || "");
-      if (w) { w.minimized = true; rerenderPreservingScroll(); resyncChatWindowsSoon(); }
-      return;
-    }
-    const maxBtn = target.closest<HTMLElement>("[data-chatwin-max]");
-    if (maxBtn) {
-      const w = findChatWindowByKey(maxBtn.dataset.chatwinMax || "");
-      if (w) {
-        if (w.maximized && w.prevRect) {
-          Object.assign(w, w.prevRect);
-          w.maximized = false;
-          w.prevRect = null;
-        } else {
-          w.prevRect = { x: w.x, y: w.y, width: w.width, height: w.height };
-          w.x = 0;
-          w.y = 0;
-          w.width = window.innerWidth || 1280;
-          w.height = window.innerHeight || 800;
-          w.maximized = true;
-        }
-        w.z = ++chatWindowZCounter;
-        rerenderPreservingScroll();
-        resyncChatWindowsSoon();
-      }
-      return;
-    }
-    const closeBtn = target.closest<HTMLElement>("[data-chatwin-close]");
-    if (closeBtn) {
-      const w = findChatWindowByKey(closeBtn.dataset.chatwinClose || "");
-      if (w) closeChatWindow(w.providerId, w.uuid);
-      return;
-    }
-    const restoreBtn = target.closest<HTMLElement>("[data-chatwin-restore]");
-    if (restoreBtn) {
-      const w = findChatWindowByKey(restoreBtn.dataset.chatwinRestore || "");
-      if (w) {
-        // v1.0.5: clicking the bottom dock item returns the chat box to
-        // its default/normal window (not full-screen), under its bar.
-        if (w.maximized && w.prevRect) Object.assign(w, w.prevRect);
-        w.maximized = false;
-        w.prevRect = null;
-        w.minimized = false;
-        w.z = ++chatWindowZCounter;
-        rerenderPreservingScroll();
-        resyncChatWindowsSoon();
-      }
     }
   });
   document.addEventListener("pointerdown", (ev) => {
